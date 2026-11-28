@@ -26,3 +26,15 @@ def load_inputs(path):
         return round_, candidate
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         raise InputError(f"Datos JSON inválidos: {exc}") from exc
+
+
+def load_thermal_settings(path):
+    from .thermal import ThermalSettings
+
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        settings = ThermalSettings(**data.get("thermal", {}))
+        settings.validate()
+        return settings
+    except (TypeError, ValueError, AttributeError) as exc:
+        raise InputError(f"Opciones térmicas inválidas: {exc}") from exc

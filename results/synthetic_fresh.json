@@ -1,0 +1,3639 @@
+{
+  "status": "evaluacion_termica_completa",
+  "has_loaded_packages": true,
+  "thermal_checked": true,
+  "interiors_cm": [
+    {
+      "length": 58.0,
+      "width": 90.0,
+      "height": 100.0
+    },
+    {
+      "length": 87.0,
+      "width": 90.0,
+      "height": 100.0
+    }
+  ],
+  "coolant_reservations": [
+    {
+      "id": "refrigerante_1",
+      "compartment": 1,
+      "origin_cm": [
+        0,
+        0,
+        0
+      ],
+      "size_cm": [
+        58.0,
+        90.0,
+        0.019157088122605363
+      ]
+    },
+    {
+      "id": "refrigerante_2",
+      "compartment": 2,
+      "origin_cm": [
+        0,
+        0,
+        0
+      ],
+      "size_cm": [
+        87.0,
+        90.0,
+        0.01277139208173691
+      ]
+    }
+  ],
+  "loaded": [
+    {
+      "id": "CABE",
+      "compartment": 1,
+      "origin_cm": [
+        0.0,
+        0.0,
+        0.019157088122605363
+      ],
+      "size_cm": [
+        30,
+        30,
+        30
+      ],
+      "priority": 5,
+      "mass_kg": 5
+    }
+  ],
+  "pending": [
+    {
+      "id": "SIN_ESPACIO",
+      "priority": 3,
+      "reason": "espacio"
+    },
+    {
+      "id": "FUERA_HORARIO",
+      "priority": 1,
+      "reason": "horario"
+    }
+  ],
+  "loaded_mass_kg": 30.850000000000005,
+  "requested_count": 3,
+  "loaded_count": 1,
+  "requested_priority": 9,
+  "loaded_priority": 5,
+  "preliminary_weighted_coverage_pct": 55.55555555555556,
+  "thermal_valid": true,
+  "design_valid": true,
+  "completed_count": 1,
+  "thermal_weighted_completeness_pct": 55.55555555555556,
+  "climate_profile": {
+    "locality": "Suchiapa",
+    "latitude": 16.625,
+    "longitude": -93.1,
+    "timezone": "America/Mexico_City",
+    "unit": "degC",
+    "nature": "synthetic",
+    "source": "SINTETICO: temperatura constante para prueba controlada, no observacion ni reanalisis",
+    "period_start": "2025-04-15T14:00:00",
+    "period_end": "2025-04-15T17:00:00"
+  },
+  "accounting": {
+    "container_mass_kg": 25.650000000000006,
+    "cost_mxn": 3330.0000000000005,
+    "insulation_parts": [
+      {
+        "part": "body",
+        "volume_m3": 0.3200000000000001,
+        "mass_kg": 9.600000000000003,
+        "cost_mxn": 1280.0000000000005
+      },
+      {
+        "part": "divider",
+        "volume_m3": 0.045,
+        "mass_kg": 1.3499999999999999,
+        "cost_mxn": 180.0
+      },
+      {
+        "part": "door1",
+        "volume_m3": 0.045,
+        "mass_kg": 1.3499999999999999,
+        "cost_mxn": 180.0
+      },
+      {
+        "part": "door2",
+        "volume_m3": 0.045,
+        "mass_kg": 1.3499999999999999,
+        "cost_mxn": 180.0
+      }
+    ],
+    "fixed_component_id": "ACADEMIC_SHELL",
+    "fixed_mass_kg": 12,
+    "fixed_cost_mxn": 1500,
+    "coolant_cost_mxn": 10.0,
+    "refrigerant_id": "ACADEMIC_PCM_M18",
+    "coolant_volume_m3": [
+      0.0001,
+      0.0001
+    ],
+    "parameter_provenance": {
+      "schema_version": 1,
+      "description": "Parámetros académicos para simulación, sin ficha comercial ni valores físicos certificados.",
+      "materials": {
+        "ACADEMIC_FOAM_A": {
+          "label": "Espuma académica A",
+          "values": {
+            "conductivity": {
+              "value": 0.03,
+              "unit": "W/(m K)",
+              "nature": "academic_assumption",
+              "source": null
+            },
+            "density": {
+              "value": 30,
+              "unit": "kg/m3",
+              "nature": "academic_assumption",
+              "source": null
+            },
+            "cost": {
+              "value": 4000,
+              "unit": "MXN/m3",
+              "nature": "academic_assumption",
+              "source": null
+            },
+            "min_thickness": {
+              "value": 10,
+              "unit": "mm",
+              "nature": "academic_assumption",
+              "source": null
+            },
+            "max_thickness": {
+              "value": 150,
+              "unit": "mm",
+              "nature": "academic_assumption",
+              "source": null
+            }
+          }
+        },
+        "ACADEMIC_FOAM_B": {
+          "label": "Espuma académica B",
+          "values": {
+            "conductivity": {
+              "value": 0.04,
+              "unit": "W/(m K)",
+              "nature": "academic_assumption",
+              "source": null
+            },
+            "density": {
+              "value": 25,
+              "unit": "kg/m3",
+              "nature": "academic_assumption",
+              "source": null
+            },
+            "cost": {
+              "value": 3000,
+              "unit": "MXN/m3",
+              "nature": "academic_assumption",
+              "source": null
+            },
+            "min_thickness": {
+              "value": 10,
+              "unit": "mm",
+              "nature": "academic_assumption",
+              "source": null
+            },
+            "max_thickness": {
+              "value": 150,
+              "unit": "mm",
+              "nature": "academic_assumption",
+              "source": null
+            }
+          }
+        }
+      },
+      "refrigerants": {
+        "ACADEMIC_PCM_M18": {
+          "label": "PCM académico con referencia de enfriamiento -18 °C",
+          "values": {
+            "density": {
+              "value": 1000,
+              "unit": "kg/m3",
+              "nature": "academic_assumption",
+              "source": null
+            },
+            "cost": {
+              "value": 50,
+              "unit": "MXN/kg",
+              "nature": "academic_assumption",
+              "source": null
+            },
+            "capacity": {
+              "value": 180000,
+              "unit": "J/kg",
+              "nature": "academic_assumption",
+              "source": null
+            },
+            "setpoint": {
+              "value": -18,
+              "unit": "degC",
+              "nature": "academic_assumption",
+              "source": null
+            }
+          }
+        }
+      },
+      "components": {
+        "ACADEMIC_SHELL": {
+          "label": "Herrajes y estructura de masa fija, sin aislamiento ni refrigerante",
+          "values": {
+            "mass": {
+              "value": 12,
+              "unit": "kg",
+              "nature": "academic_assumption",
+              "source": null
+            },
+            "cost": {
+              "value": 1500,
+              "unit": "MXN",
+              "nature": "academic_assumption",
+              "source": null
+            }
+          }
+        }
+      }
+    }
+  },
+  "candidate": {
+    "exterior": {
+      "length": 160,
+      "width": 100,
+      "height": 110
+    },
+    "divider_fraction": 0.4,
+    "body_mm": 50,
+    "door1_mm": 50,
+    "door2_mm": 50,
+    "divider_mm": 50,
+    "body_material": "ACADEMIC_FOAM_A",
+    "door1_material": "ACADEMIC_FOAM_A",
+    "door2_material": "ACADEMIC_FOAM_A",
+    "container_mass_kg": 25.650000000000006,
+    "coolant": [
+      {
+        "mass_kg": 0.1,
+        "size": {
+          "length": 58.0,
+          "width": 90.0,
+          "height": 0.019157088122605363
+        }
+      },
+      {
+        "mass_kg": 0.1,
+        "size": {
+          "length": 87.0,
+          "width": 90.0,
+          "height": 0.01277139208173691
+        }
+      }
+    ],
+    "preferences": {
+      "CABE": 1.0,
+      "SIN_ESPACIO": 0.8,
+      "FUERA_HORARIO": 0.5
+    }
+  },
+  "round_reference": {
+    "departure": "2025-04-15T14:00:00",
+    "end": "2025-04-15T17:00:00",
+    "locality": "Suchiapa",
+    "stops": [
+      {
+        "id": "A",
+        "arrival": "2025-04-15T15:00:00",
+        "opening_seconds": 60
+      },
+      {
+        "id": "B",
+        "arrival": "2025-04-15T15:45:00",
+        "opening_seconds": 60
+      }
+    ]
+  },
+  "thermal_settings": {
+    "refrigerant_id": "ACADEMIC_PCM_M18",
+    "component_id": "ACADEMIC_SHELL",
+    "initial_compartment_c": [
+      -18,
+      -18
+    ],
+    "max_step_seconds": 60,
+    "compartment_capacity_j_k": 8000,
+    "package_specific_heat_j_kg_k": 2000,
+    "package_h_w_m2_k": 3,
+    "opening_h_w_m2_k": 8
+  },
+  "package_results": [
+    {
+      "id": "CABE",
+      "priority": 5,
+      "compartment": 1,
+      "status": "entregado_en_rango",
+      "thermal_checked": true,
+      "first_violation": null,
+      "delivery_time": "2025-04-15T15:00:00",
+      "min_observed_c": -18,
+      "max_observed_c": -15.293652161395539
+    },
+    {
+      "id": "SIN_ESPACIO",
+      "priority": 3,
+      "status": "pendiente",
+      "reason": "espacio",
+      "thermal_checked": false
+    },
+    {
+      "id": "FUERA_HORARIO",
+      "priority": 1,
+      "status": "pendiente",
+      "reason": "horario",
+      "thermal_checked": false
+    }
+  ],
+  "temperature_series": {
+    "CABE": [
+      {
+        "time": "2025-04-15T14:00:00",
+        "phase": "initial",
+        "temperature_c": -18
+      },
+      {
+        "time": "2025-04-15T14:01:00",
+        "phase": "step",
+        "temperature_c": -18.0
+      },
+      {
+        "time": "2025-04-15T14:02:00",
+        "phase": "step",
+        "temperature_c": -18.0
+      },
+      {
+        "time": "2025-04-15T14:03:00",
+        "phase": "step",
+        "temperature_c": -18.0
+      },
+      {
+        "time": "2025-04-15T14:04:00",
+        "phase": "step",
+        "temperature_c": -18.0
+      },
+      {
+        "time": "2025-04-15T14:05:00",
+        "phase": "step",
+        "temperature_c": -18.0
+      },
+      {
+        "time": "2025-04-15T14:06:00",
+        "phase": "step",
+        "temperature_c": -18.0
+      },
+      {
+        "time": "2025-04-15T14:07:00",
+        "phase": "step",
+        "temperature_c": -18.0
+      },
+      {
+        "time": "2025-04-15T14:08:00",
+        "phase": "step",
+        "temperature_c": -18.0
+      },
+      {
+        "time": "2025-04-15T14:09:00",
+        "phase": "step",
+        "temperature_c": -17.997975728902254
+      },
+      {
+        "time": "2025-04-15T14:10:00",
+        "phase": "step",
+        "temperature_c": -17.993014683810316
+      },
+      {
+        "time": "2025-04-15T14:11:00",
+        "phase": "step",
+        "temperature_c": -17.985228187141146
+      },
+      {
+        "time": "2025-04-15T14:12:00",
+        "phase": "step",
+        "temperature_c": -17.974723746534348
+      },
+      {
+        "time": "2025-04-15T14:13:00",
+        "phase": "step",
+        "temperature_c": -17.96160518735102
+      },
+      {
+        "time": "2025-04-15T14:14:00",
+        "phase": "step",
+        "temperature_c": -17.94597278044996
+      },
+      {
+        "time": "2025-04-15T14:15:00",
+        "phase": "step",
+        "temperature_c": -17.927923365413456
+      },
+      {
+        "time": "2025-04-15T14:16:00",
+        "phase": "step",
+        "temperature_c": -17.90755046938841
+      },
+      {
+        "time": "2025-04-15T14:17:00",
+        "phase": "step",
+        "temperature_c": -17.884944421702524
+      },
+      {
+        "time": "2025-04-15T14:18:00",
+        "phase": "step",
+        "temperature_c": -17.86019246440925
+      },
+      {
+        "time": "2025-04-15T14:19:00",
+        "phase": "step",
+        "temperature_c": -17.833378858909562
+      },
+      {
+        "time": "2025-04-15T14:20:00",
+        "phase": "step",
+        "temperature_c": -17.804584988793145
+      },
+      {
+        "time": "2025-04-15T14:21:00",
+        "phase": "step",
+        "temperature_c": -17.77388945903621
+      },
+      {
+        "time": "2025-04-15T14:22:00",
+        "phase": "step",
+        "temperature_c": -17.741368191688224
+      },
+      {
+        "time": "2025-04-15T14:23:00",
+        "phase": "step",
+        "temperature_c": -17.70709451817484
+      },
+      {
+        "time": "2025-04-15T14:24:00",
+        "phase": "step",
+        "temperature_c": -17.671139268339616
+      },
+      {
+        "time": "2025-04-15T14:25:00",
+        "phase": "step",
+        "temperature_c": -17.633570856342647
+      },
+      {
+        "time": "2025-04-15T14:26:00",
+        "phase": "step",
+        "temperature_c": -17.594455363529825
+      },
+      {
+        "time": "2025-04-15T14:27:00",
+        "phase": "step",
+        "temperature_c": -17.553856618382234
+      },
+      {
+        "time": "2025-04-15T14:28:00",
+        "phase": "step",
+        "temperature_c": -17.51183627365119
+      },
+      {
+        "time": "2025-04-15T14:29:00",
+        "phase": "step",
+        "temperature_c": -17.46845388078053
+      },
+      {
+        "time": "2025-04-15T14:30:00",
+        "phase": "step",
+        "temperature_c": -17.423766961713994
+      },
+      {
+        "time": "2025-04-15T14:31:00",
+        "phase": "step",
+        "temperature_c": -17.377831078181973
+      },
+      {
+        "time": "2025-04-15T14:32:00",
+        "phase": "step",
+        "temperature_c": -17.330699898558407
+      },
+      {
+        "time": "2025-04-15T14:33:00",
+        "phase": "step",
+        "temperature_c": -17.282425262375273
+      },
+      {
+        "time": "2025-04-15T14:34:00",
+        "phase": "step",
+        "temperature_c": -17.23305724257893
+      },
+      {
+        "time": "2025-04-15T14:35:00",
+        "phase": "step",
+        "temperature_c": -17.182644205609428
+      },
+      {
+        "time": "2025-04-15T14:36:00",
+        "phase": "step",
+        "temperature_c": -17.131232869380977
+      },
+      {
+        "time": "2025-04-15T14:37:00",
+        "phase": "step",
+        "temperature_c": -17.078868359238864
+      },
+      {
+        "time": "2025-04-15T14:38:00",
+        "phase": "step",
+        "temperature_c": -17.025594261965352
+      },
+      {
+        "time": "2025-04-15T14:39:00",
+        "phase": "step",
+        "temperature_c": -16.97145267790444
+      },
+      {
+        "time": "2025-04-15T14:40:00",
+        "phase": "step",
+        "temperature_c": -16.916484271272832
+      },
+      {
+        "time": "2025-04-15T14:41:00",
+        "phase": "step",
+        "temperature_c": -16.86072831872194
+      },
+      {
+        "time": "2025-04-15T14:42:00",
+        "phase": "step",
+        "temperature_c": -16.80422275621343
+      },
+      {
+        "time": "2025-04-15T14:43:00",
+        "phase": "step",
+        "temperature_c": -16.747004224268515
+      },
+      {
+        "time": "2025-04-15T14:44:00",
+        "phase": "step",
+        "temperature_c": -16.689108111648988
+      },
+      {
+        "time": "2025-04-15T14:45:00",
+        "phase": "step",
+        "temperature_c": -16.630568597525897
+      },
+      {
+        "time": "2025-04-15T14:46:00",
+        "phase": "step",
+        "temperature_c": -16.57141869218972
+      },
+      {
+        "time": "2025-04-15T14:47:00",
+        "phase": "step",
+        "temperature_c": -16.511690276353903
+      },
+      {
+        "time": "2025-04-15T14:48:00",
+        "phase": "step",
+        "temperature_c": -16.451414139101775
+      },
+      {
+        "time": "2025-04-15T14:49:00",
+        "phase": "step",
+        "temperature_c": -16.39062001452504
+      },
+      {
+        "time": "2025-04-15T14:50:00",
+        "phase": "step",
+        "temperature_c": -16.32933661710023
+      },
+      {
+        "time": "2025-04-15T14:51:00",
+        "phase": "step",
+        "temperature_c": -16.26759167584788
+      },
+      {
+        "time": "2025-04-15T14:52:00",
+        "phase": "step",
+        "temperature_c": -16.205411967317573
+      },
+      {
+        "time": "2025-04-15T14:53:00",
+        "phase": "step",
+        "temperature_c": -16.142823347440334
+      },
+      {
+        "time": "2025-04-15T14:54:00",
+        "phase": "step",
+        "temperature_c": -16.07985078228847
+      },
+      {
+        "time": "2025-04-15T14:55:00",
+        "phase": "step",
+        "temperature_c": -16.016518377781452
+      },
+      {
+        "time": "2025-04-15T14:56:00",
+        "phase": "step",
+        "temperature_c": -15.95284940837498
+      },
+      {
+        "time": "2025-04-15T14:57:00",
+        "phase": "step",
+        "temperature_c": -15.888866344769145
+      },
+      {
+        "time": "2025-04-15T14:58:00",
+        "phase": "step",
+        "temperature_c": -15.824590880670192
+      },
+      {
+        "time": "2025-04-15T14:59:00",
+        "phase": "step",
+        "temperature_c": -15.760043958639216
+      },
+      {
+        "time": "2025-04-15T15:00:00",
+        "phase": "step",
+        "temperature_c": -15.695245795059874
+      },
+      {
+        "time": "2025-04-15T15:00:00",
+        "phase": "opening",
+        "temperature_c": -15.293652161395539
+      },
+      {
+        "time": "2025-04-15T15:00:00",
+        "phase": "delivery",
+        "temperature_c": -15.293652161395539
+      }
+    ]
+  },
+  "compartment_series": [
+    [
+      {
+        "time": "2025-04-15T14:00:00",
+        "phase": "initial",
+        "temperature_c": -18,
+        "ambient_c": 0,
+        "coolant_remaining_j": 18000.0,
+        "coolant_consumed_j": 0.0
+      },
+      {
+        "time": "2025-04-15T14:01:00",
+        "phase": "step",
+        "temperature_c": -18.0,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 15545.376000000004,
+        "coolant_consumed_j": 2454.623999999996
+      },
+      {
+        "time": "2025-04-15T14:02:00",
+        "phase": "step",
+        "temperature_c": -18.0,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 13090.752000000008,
+        "coolant_consumed_j": 4909.247999999992
+      },
+      {
+        "time": "2025-04-15T14:03:00",
+        "phase": "step",
+        "temperature_c": -18.0,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 10636.128000000012,
+        "coolant_consumed_j": 7363.8719999999885
+      },
+      {
+        "time": "2025-04-15T14:04:00",
+        "phase": "step",
+        "temperature_c": -18.0,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 8181.504000000016,
+        "coolant_consumed_j": 9818.495999999985
+      },
+      {
+        "time": "2025-04-15T14:05:00",
+        "phase": "step",
+        "temperature_c": -18.0,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 5726.880000000021,
+        "coolant_consumed_j": 12273.119999999979
+      },
+      {
+        "time": "2025-04-15T14:06:00",
+        "phase": "step",
+        "temperature_c": -18.0,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 3272.256000000026,
+        "coolant_consumed_j": 14727.743999999973
+      },
+      {
+        "time": "2025-04-15T14:07:00",
+        "phase": "step",
+        "temperature_c": -18.0,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 809.7214752000341,
+        "coolant_consumed_j": 17190.278524799967
+      },
+      {
+        "time": "2025-04-15T14:08:00",
+        "phase": "step",
+        "temperature_c": -17.79174165661065,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:09:00",
+        "phase": "step",
+        "temperature_c": -17.487580143311934,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:10:00",
+        "phase": "step",
+        "temperature_c": -17.19193477957488,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:11:00",
+        "phase": "step",
+        "temperature_c": -16.904524421009658,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:12:00",
+        "phase": "step",
+        "temperature_c": -16.62507774001882,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:13:00",
+        "phase": "step",
+        "temperature_c": -16.353332872427245,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:14:00",
+        "phase": "step",
+        "temperature_c": -16.089037077105914,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:15:00",
+        "phase": "step",
+        "temperature_c": -15.831946408104232,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:16:00",
+        "phase": "step",
+        "temperature_c": -15.58182539882392,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:17:00",
+        "phase": "step",
+        "temperature_c": -15.338446757785182,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:18:00",
+        "phase": "step",
+        "temperature_c": -15.101591075552747,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:19:00",
+        "phase": "step",
+        "temperature_c": -14.871046542405779,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:20:00",
+        "phase": "step",
+        "temperature_c": -14.646608676351242,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:21:00",
+        "phase": "step",
+        "temperature_c": -14.428080061095512,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:22:00",
+        "phase": "step",
+        "temperature_c": -14.21527009360346,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:23:00",
+        "phase": "step",
+        "temperature_c": -14.00799474088825,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:24:00",
+        "phase": "step",
+        "temperature_c": -13.806076305688531,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:25:00",
+        "phase": "step",
+        "temperature_c": -13.609343200702604,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:26:00",
+        "phase": "step",
+        "temperature_c": -13.417629731061618,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:27:00",
+        "phase": "step",
+        "temperature_c": -13.23077588473579,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:28:00",
+        "phase": "step",
+        "temperature_c": -13.048627130579163,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:29:00",
+        "phase": "step",
+        "temperature_c": -12.871034223729486,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:30:00",
+        "phase": "step",
+        "temperature_c": -12.697853018090468,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:31:00",
+        "phase": "step",
+        "temperature_c": -12.528944285633882,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:32:00",
+        "phase": "step",
+        "temperature_c": -12.36417354226888,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:33:00",
+        "phase": "step",
+        "temperature_c": -12.203410880035348,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:34:00",
+        "phase": "step",
+        "temperature_c": -12.04653080538728,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:35:00",
+        "phase": "step",
+        "temperature_c": -11.893412083340898,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:36:00",
+        "phase": "step",
+        "temperature_c": -11.743937587270729,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:37:00",
+        "phase": "step",
+        "temperature_c": -11.597994154144947,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:38:00",
+        "phase": "step",
+        "temperature_c": -11.455472444999137,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:39:00",
+        "phase": "step",
+        "temperature_c": -11.31626681045513,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:40:00",
+        "phase": "step",
+        "temperature_c": -11.180275161098844,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:41:00",
+        "phase": "step",
+        "temperature_c": -11.047398842537973,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:42:00",
+        "phase": "step",
+        "temperature_c": -10.917542514967108,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:43:00",
+        "phase": "step",
+        "temperature_c": -10.790614037074338,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:44:00",
+        "phase": "step",
+        "temperature_c": -10.666524354129516,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:45:00",
+        "phase": "step",
+        "temperature_c": -10.545187390100427,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:46:00",
+        "phase": "step",
+        "temperature_c": -10.426519943648778,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:47:00",
+        "phase": "step",
+        "temperature_c": -10.31044158786349,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:48:00",
+        "phase": "step",
+        "temperature_c": -10.196874573594092,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:49:00",
+        "phase": "step",
+        "temperature_c": -10.085743736252098,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:50:00",
+        "phase": "step",
+        "temperature_c": -9.976976405953236,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:51:00",
+        "phase": "step",
+        "temperature_c": -9.87050232087807,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:52:00",
+        "phase": "step",
+        "temperature_c": -9.766253543733173,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:53:00",
+        "phase": "step",
+        "temperature_c": -9.664164381199368,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:54:00",
+        "phase": "step",
+        "temperature_c": -9.564171306257771,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:55:00",
+        "phase": "step",
+        "temperature_c": -9.466212883288454,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:56:00",
+        "phase": "step",
+        "temperature_c": -9.37022969584046,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:57:00",
+        "phase": "step",
+        "temperature_c": -9.276164276975637,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:58:00",
+        "phase": "step",
+        "temperature_c": -9.183961042092413,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:59:00",
+        "phase": "step",
+        "temperature_c": -9.093566224139096,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:00:00",
+        "phase": "step",
+        "temperature_c": -9.004927811129651,
+        "ambient_c": 0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:00:00",
+        "phase": "opening",
+        "temperature_c": -8.429790854716435,
+        "ambient_c": 0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:01:00",
+        "phase": "step",
+        "temperature_c": -8.273704255192659,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:02:00",
+        "phase": "step",
+        "temperature_c": -8.120458393220911,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:03:00",
+        "phase": "step",
+        "temperature_c": -7.970003051253247,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:04:00",
+        "phase": "step",
+        "temperature_c": -7.822288854140389,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:05:00",
+        "phase": "step",
+        "temperature_c": -7.677267256426784,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:06:00",
+        "phase": "step",
+        "temperature_c": -7.53489052978999,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:07:00",
+        "phase": "step",
+        "temperature_c": -7.395111750624481,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:08:00",
+        "phase": "step",
+        "temperature_c": -7.257884787769897,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:09:00",
+        "phase": "step",
+        "temperature_c": -7.123164290383688,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:10:00",
+        "phase": "step",
+        "temperature_c": -6.990905675957988,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:11:00",
+        "phase": "step",
+        "temperature_c": -6.861065118480531,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:12:00",
+        "phase": "step",
+        "temperature_c": -6.733599536739312,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:13:00",
+        "phase": "step",
+        "temperature_c": -6.608466582770648,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:14:00",
+        "phase": "step",
+        "temperature_c": -6.485624630450223,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:15:00",
+        "phase": "step",
+        "temperature_c": -6.365032764226658,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:16:00",
+        "phase": "step",
+        "temperature_c": -6.246650767997054,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:17:00",
+        "phase": "step",
+        "temperature_c": -6.1304391141239485,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:18:00",
+        "phase": "step",
+        "temperature_c": -6.016358952593036,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:19:00",
+        "phase": "step",
+        "temperature_c": -5.90437210031098,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:20:00",
+        "phase": "step",
+        "temperature_c": -5.794441030542587,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:21:00",
+        "phase": "step",
+        "temperature_c": -5.686528862486565,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:22:00",
+        "phase": "step",
+        "temperature_c": -5.58059935098907,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:23:00",
+        "phase": "step",
+        "temperature_c": -5.476616876394185,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:24:00",
+        "phase": "step",
+        "temperature_c": -5.37454643453044,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:25:00",
+        "phase": "step",
+        "temperature_c": -5.274353626832472,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:26:00",
+        "phase": "step",
+        "temperature_c": -5.1760046505968615,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:27:00",
+        "phase": "step",
+        "temperature_c": -5.079466289371174,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:28:00",
+        "phase": "step",
+        "temperature_c": -4.984705903475201,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:29:00",
+        "phase": "step",
+        "temperature_c": -4.891691420653365,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:30:00",
+        "phase": "step",
+        "temperature_c": -4.800391326857238,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:31:00",
+        "phase": "step",
+        "temperature_c": -4.710774657157091,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:32:00",
+        "phase": "step",
+        "temperature_c": -4.622810986781389,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:33:00",
+        "phase": "step",
+        "temperature_c": -4.536470422283093,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:34:00",
+        "phase": "step",
+        "temperature_c": -4.4517235928316605,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:35:00",
+        "phase": "step",
+        "temperature_c": -4.368541641629573,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:36:00",
+        "phase": "step",
+        "temperature_c": -4.286896217452245,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:37:00",
+        "phase": "step",
+        "temperature_c": -4.2067594663101255,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:38:00",
+        "phase": "step",
+        "temperature_c": -4.128104023231803,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:39:00",
+        "phase": "step",
+        "temperature_c": -4.050903004166921,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:40:00",
+        "phase": "step",
+        "temperature_c": -3.9751299980076933,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:41:00",
+        "phase": "step",
+        "temperature_c": -3.9007590587277954,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:42:00",
+        "phase": "step",
+        "temperature_c": -3.827764697637416,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:43:00",
+        "phase": "step",
+        "temperature_c": -3.7561218757532315,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:44:00",
+        "phase": "step",
+        "temperature_c": -3.6858059962820713,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:45:00",
+        "phase": "step",
+        "temperature_c": -3.616792897217032,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:46:00",
+        "phase": "step",
+        "temperature_c": -3.549058844044795,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:47:00",
+        "phase": "step",
+        "temperature_c": -3.4825805225629054,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:48:00",
+        "phase": "step",
+        "temperature_c": -3.4173350318057607,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:49:00",
+        "phase": "step",
+        "temperature_c": -3.353299877078061,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:50:00",
+        "phase": "step",
+        "temperature_c": -3.2904529630944728,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:51:00",
+        "phase": "step",
+        "temperature_c": -3.228772587224256,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:52:00",
+        "phase": "step",
+        "temperature_c": -3.1682374328396086,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:53:00",
+        "phase": "step",
+        "temperature_c": -3.10882656276648,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:54:00",
+        "phase": "step",
+        "temperature_c": -3.0505194128366147,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:55:00",
+        "phase": "step",
+        "temperature_c": -2.993295785539578,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:56:00",
+        "phase": "step",
+        "temperature_c": -2.9371358437735386,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:57:00",
+        "phase": "step",
+        "temperature_c": -2.8820201046935616,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:58:00",
+        "phase": "step",
+        "temperature_c": -2.827929433656196,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:59:00",
+        "phase": "step",
+        "temperature_c": -2.7748450382591248,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:00:00",
+        "phase": "step",
+        "temperature_c": -2.722748462474665,
+        "ambient_c": 0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:01:00",
+        "phase": "step",
+        "temperature_c": -2.671621580875902,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:02:00",
+        "phase": "step",
+        "temperature_c": -2.621446592954256,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:03:00",
+        "phase": "step",
+        "temperature_c": -2.572206017527279,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:04:00",
+        "phase": "step",
+        "temperature_c": -2.5238826872354916,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:05:00",
+        "phase": "step",
+        "temperature_c": -2.476459743127074,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:06:00",
+        "phase": "step",
+        "temperature_c": -2.4299206293292355,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:07:00",
+        "phase": "step",
+        "temperature_c": -2.3842490878050913,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:08:00",
+        "phase": "step",
+        "temperature_c": -2.339429153194888,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:09:00",
+        "phase": "step",
+        "temperature_c": -2.295445147740421,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:10:00",
+        "phase": "step",
+        "temperature_c": -2.252281676291509,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:11:00",
+        "phase": "step",
+        "temperature_c": -2.2099236213933757,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:12:00",
+        "phase": "step",
+        "temperature_c": -2.168356138453831,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:13:00",
+        "phase": "step",
+        "temperature_c": -2.1275646509891173,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:14:00",
+        "phase": "step",
+        "temperature_c": -2.0875348459473306,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:15:00",
+        "phase": "step",
+        "temperature_c": -2.0482526691083027,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:16:00",
+        "phase": "step",
+        "temperature_c": -2.0097043205588716,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:17:00",
+        "phase": "step",
+        "temperature_c": -1.9718762502424512,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:18:00",
+        "phase": "step",
+        "temperature_c": -1.934755153581839,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:19:00",
+        "phase": "step",
+        "temperature_c": -1.8983279671742035,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:20:00",
+        "phase": "step",
+        "temperature_c": -1.8625818645572,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:21:00",
+        "phase": "step",
+        "temperature_c": -1.8275042520451854,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:22:00",
+        "phase": "step",
+        "temperature_c": -1.7930827646344967,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:23:00",
+        "phase": "step",
+        "temperature_c": -1.759305261976786,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:24:00",
+        "phase": "step",
+        "temperature_c": -1.7261598244193999,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:25:00",
+        "phase": "step",
+        "temperature_c": -1.6936347491118136,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:26:00",
+        "phase": "step",
+        "temperature_c": -1.6617185461771322,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:27:00",
+        "phase": "step",
+        "temperature_c": -1.630399934947688,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:28:00",
+        "phase": "step",
+        "temperature_c": -1.599667840263771,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:29:00",
+        "phase": "step",
+        "temperature_c": -1.5695113888345402,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:30:00",
+        "phase": "step",
+        "temperature_c": -1.539919905660177,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:31:00",
+        "phase": "step",
+        "temperature_c": -1.510882910514346,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:32:00",
+        "phase": "step",
+        "temperature_c": -1.48239011448605,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:33:00",
+        "phase": "step",
+        "temperature_c": -1.4544314165799666,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:34:00",
+        "phase": "step",
+        "temperature_c": -1.4269969003743679,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:35:00",
+        "phase": "step",
+        "temperature_c": -1.4000768307357414,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:36:00",
+        "phase": "step",
+        "temperature_c": -1.3736616505892307,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:37:00",
+        "phase": "step",
+        "temperature_c": -1.3477419777440331,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:38:00",
+        "phase": "step",
+        "temperature_c": -1.3223086017728993,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:39:00",
+        "phase": "step",
+        "temperature_c": -1.29735248094489,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:40:00",
+        "phase": "step",
+        "temperature_c": -1.2728647392105574,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:41:00",
+        "phase": "step",
+        "temperature_c": -1.2488366632387284,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:42:00",
+        "phase": "step",
+        "temperature_c": -1.2252596995040754,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:43:00",
+        "phase": "step",
+        "temperature_c": -1.2021254514246758,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:44:00",
+        "phase": "step",
+        "temperature_c": -1.179425676548766,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:45:00",
+        "phase": "step",
+        "temperature_c": -1.157152283789912,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:46:00",
+        "phase": "step",
+        "temperature_c": -1.1352973307098213,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:47:00",
+        "phase": "step",
+        "temperature_c": -1.1138530208480413,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:48:00",
+        "phase": "step",
+        "temperature_c": -1.0928117010977885,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:49:00",
+        "phase": "step",
+        "temperature_c": -1.0721658591271723,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:50:00",
+        "phase": "step",
+        "temperature_c": -1.0519081208450811,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:51:00",
+        "phase": "step",
+        "temperature_c": -1.0320312479110116,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:52:00",
+        "phase": "step",
+        "temperature_c": -1.0125281352881301,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:53:00",
+        "phase": "step",
+        "temperature_c": -0.9933918088388665,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:54:00",
+        "phase": "step",
+        "temperature_c": -0.9746154229623493,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:55:00",
+        "phase": "step",
+        "temperature_c": -0.9561922582730012,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:56:00",
+        "phase": "step",
+        "temperature_c": -0.9381157193196239,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:57:00",
+        "phase": "step",
+        "temperature_c": -0.9203793323443088,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:58:00",
+        "phase": "step",
+        "temperature_c": -0.9029767430805233,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:59:00",
+        "phase": "step",
+        "temperature_c": -0.8859017145897281,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T17:00:00",
+        "phase": "step",
+        "temperature_c": -0.869148125135891,
+        "ambient_c": 0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      }
+    ],
+    [
+      {
+        "time": "2025-04-15T14:00:00",
+        "phase": "initial",
+        "temperature_c": -18,
+        "ambient_c": 0,
+        "coolant_remaining_j": 18000.0,
+        "coolant_consumed_j": 0.0
+      },
+      {
+        "time": "2025-04-15T14:01:00",
+        "phase": "step",
+        "temperature_c": -18.0,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 14674.464,
+        "coolant_consumed_j": 3325.536
+      },
+      {
+        "time": "2025-04-15T14:02:00",
+        "phase": "step",
+        "temperature_c": -18.0,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 11348.928,
+        "coolant_consumed_j": 6651.072
+      },
+      {
+        "time": "2025-04-15T14:03:00",
+        "phase": "step",
+        "temperature_c": -18.0,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 8023.392,
+        "coolant_consumed_j": 9976.608
+      },
+      {
+        "time": "2025-04-15T14:04:00",
+        "phase": "step",
+        "temperature_c": -18.0,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 4697.856,
+        "coolant_consumed_j": 13302.144
+      },
+      {
+        "time": "2025-04-15T14:05:00",
+        "phase": "step",
+        "temperature_c": -18.0,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 1372.3200000000002,
+        "coolant_consumed_j": 16627.68
+      },
+      {
+        "time": "2025-04-15T14:06:00",
+        "phase": "step",
+        "temperature_c": -17.755848,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:07:00",
+        "phase": "step",
+        "temperature_c": -17.346783261888,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:08:00",
+        "phase": "step",
+        "temperature_c": -16.94882217702731,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:09:00",
+        "phase": "step",
+        "temperature_c": -16.560819901563352,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:10:00",
+        "phase": "step",
+        "temperature_c": -16.18211770573573,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:11:00",
+        "phase": "step",
+        "temperature_c": -15.81249763858852,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:12:00",
+        "phase": "step",
+        "temperature_c": -15.451746526591762,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:13:00",
+        "phase": "step",
+        "temperature_c": -15.09965588372103,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:14:00",
+        "phase": "step",
+        "temperature_c": -14.756021822546638,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:15:00",
+        "phase": "step",
+        "temperature_c": -14.42064496635771,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:16:00",
+        "phase": "step",
+        "temperature_c": -14.093330362343718,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:17:00",
+        "phase": "step",
+        "temperature_c": -13.773887395853496,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:18:00",
+        "phase": "step",
+        "temperature_c": -13.46212970574948,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:19:00",
+        "phase": "step",
+        "temperature_c": -13.157875100872603,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:20:00",
+        "phase": "step",
+        "temperature_c": -12.86094547763126,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:21:00",
+        "phase": "step",
+        "temperature_c": -12.57116673872566,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:22:00",
+        "phase": "step",
+        "temperature_c": -12.288368713017128,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:23:00",
+        "phase": "step",
+        "temperature_c": -12.012385076550085,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:24:00",
+        "phase": "step",
+        "temperature_c": -11.743053274732807,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:25:00",
+        "phase": "step",
+        "temperature_c": -11.480214445681499,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:26:00",
+        "phase": "step",
+        "temperature_c": -11.223713344730767,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:27:00",
+        "phase": "step",
+        "temperature_c": -10.973398270112193,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:28:00",
+        "phase": "step",
+        "temperature_c": -10.729120989801448,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:29:00",
+        "phase": "step",
+        "temperature_c": -10.490736669533122,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:30:00",
+        "phase": "step",
+        "temperature_c": -10.25810380198142,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:31:00",
+        "phase": "step",
+        "temperature_c": -10.031084137103703,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:32:00",
+        "phase": "step",
+        "temperature_c": -9.809542613642977,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:33:00",
+        "phase": "step",
+        "temperature_c": -9.593347291784442,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:34:00",
+        "phase": "step",
+        "temperature_c": -9.382369286960389,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:35:00",
+        "phase": "step",
+        "temperature_c": -9.176482704796953,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:36:00",
+        "phase": "step",
+        "temperature_c": -8.975564577195476,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:37:00",
+        "phase": "step",
+        "temperature_c": -8.779494799540528,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:38:00",
+        "phase": "step",
+        "temperature_c": -8.588156069026086,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:39:00",
+        "phase": "step",
+        "temperature_c": -8.401433824090688,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:40:00",
+        "phase": "step",
+        "temperature_c": -8.219216184951915,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:41:00",
+        "phase": "step",
+        "temperature_c": -8.04139389523003,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:42:00",
+        "phase": "step",
+        "temperature_c": -7.867860264650185,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:43:00",
+        "phase": "step",
+        "temperature_c": -7.698511112812137,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:44:00",
+        "phase": "step",
+        "temperature_c": -7.533244714016115,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:45:00",
+        "phase": "step",
+        "temperature_c": -7.371961743133086,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:46:00",
+        "phase": "step",
+        "temperature_c": -7.214565222507389,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:47:00",
+        "phase": "step",
+        "temperature_c": -7.060960469879426,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:48:00",
+        "phase": "step",
+        "temperature_c": -6.911055047315866,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:49:00",
+        "phase": "step",
+        "temperature_c": -6.76475871113458,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:50:00",
+        "phase": "step",
+        "temperature_c": -6.621983362811364,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:51:00",
+        "phase": "step",
+        "temperature_c": -6.482643000855323,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:52:00",
+        "phase": "step",
+        "temperature_c": -6.346653673639662,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:53:00",
+        "phase": "step",
+        "temperature_c": -6.213933433174507,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:54:00",
+        "phase": "step",
+        "temperature_c": -6.084402289808276,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:55:00",
+        "phase": "step",
+        "temperature_c": -5.957982167844064,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:56:00",
+        "phase": "step",
+        "temperature_c": -5.834596862057423,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:57:00",
+        "phase": "step",
+        "temperature_c": -5.71417199510189,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:58:00",
+        "phase": "step",
+        "temperature_c": -5.596634975788596,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T14:59:00",
+        "phase": "step",
+        "temperature_c": -5.481914958226264,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:00:00",
+        "phase": "step",
+        "temperature_c": -5.369942801807934,
+        "ambient_c": 0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:00:00",
+        "phase": "opening",
+        "temperature_c": -5.369942801807934,
+        "ambient_c": 0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:01:00",
+        "phase": "step",
+        "temperature_c": -5.258321727357261,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:02:00",
+        "phase": "step",
+        "temperature_c": -5.149098344623406,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:03:00",
+        "phase": "step",
+        "temperature_c": -5.042219075649493,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:04:00",
+        "phase": "step",
+        "temperature_c": -4.937631593417639,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:05:00",
+        "phase": "step",
+        "temperature_c": -4.835284791305179,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:06:00",
+        "phase": "step",
+        "temperature_c": -4.73512875331852,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:07:00",
+        "phase": "step",
+        "temperature_c": -4.637114725084092,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:08:00",
+        "phase": "step",
+        "temperature_c": -4.5411950855764385,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:09:00",
+        "phase": "step",
+        "temperature_c": -4.44732331956402,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:10:00",
+        "phase": "step",
+        "temperature_c": -4.355453990753828,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:11:00",
+        "phase": "step",
+        "temperature_c": -4.265542715616436,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:12:00",
+        "phase": "step",
+        "temperature_c": -4.17754613787359,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:13:00",
+        "phase": "step",
+        "temperature_c": -4.091421903630944,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:14:00",
+        "phase": "step",
+        "temperature_c": -4.007128637139006,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:15:00",
+        "phase": "step",
+        "temperature_c": -3.9246259171658284,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:16:00",
+        "phase": "step",
+        "temperature_c": -3.843874253965397,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:17:00",
+        "phase": "step",
+        "temperature_c": -3.7648350668261483,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:18:00",
+        "phase": "step",
+        "temperature_c": -3.6874706621844213,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:19:00",
+        "phase": "step",
+        "temperature_c": -3.611744212288089,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:20:00",
+        "phase": "step",
+        "temperature_c": -3.5376197343960007,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:21:00",
+        "phase": "step",
+        "temperature_c": -3.465062070499253,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:22:00",
+        "phase": "step",
+        "temperature_c": -3.394036867550692,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:23:00",
+        "phase": "step",
+        "temperature_c": -3.324510558189402,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:24:00",
+        "phase": "step",
+        "temperature_c": -3.256450341947305,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:25:00",
+        "phase": "step",
+        "temperature_c": -3.189824166925336,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:26:00",
+        "phase": "step",
+        "temperature_c": -3.1246007119269863,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:27:00",
+        "phase": "step",
+        "temperature_c": -3.0607493690373575,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:28:00",
+        "phase": "step",
+        "temperature_c": -2.9982402266361605,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:29:00",
+        "phase": "step",
+        "temperature_c": -2.937044052833423,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:30:00",
+        "phase": "step",
+        "temperature_c": -2.877132279316959,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:31:00",
+        "phase": "step",
+        "temperature_c": -2.818476985600951,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:32:00",
+        "phase": "step",
+        "temperature_c": -2.761050883665285,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:33:00",
+        "phase": "step",
+        "temperature_c": -2.704827302975539,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:34:00",
+        "phase": "step",
+        "temperature_c": -2.6497801758738175,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:35:00",
+        "phase": "step",
+        "temperature_c": -2.595884023330867,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:36:00",
+        "phase": "step",
+        "temperature_c": -2.5431139410501737,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:37:00",
+        "phase": "step",
+        "temperature_c": -2.4914455859149895,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:38:00",
+        "phase": "step",
+        "temperature_c": -2.440855162769469,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:39:00",
+        "phase": "step",
+        "temperature_c": -2.3913194115253433,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:40:00",
+        "phase": "step",
+        "temperature_c": -2.3428155945857756,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:41:00",
+        "phase": "step",
+        "temperature_c": -2.2953214845782703,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:42:00",
+        "phase": "step",
+        "temperature_c": -2.2488153523887253,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:43:00",
+        "phase": "step",
+        "temperature_c": -2.2032759554889174,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:44:00",
+        "phase": "step",
+        "temperature_c": -2.158682526549927,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:45:00",
+        "phase": "step",
+        "temperature_c": -2.115014762334198,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:46:00",
+        "phase": "step",
+        "temperature_c": -2.0722528128591273,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:47:00",
+        "phase": "step",
+        "temperature_c": -2.0303772708252605,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:48:00",
+        "phase": "step",
+        "temperature_c": -1.9893691613023594,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:49:00",
+        "phase": "step",
+        "temperature_c": -1.9492099316667815,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:50:00",
+        "phase": "step",
+        "temperature_c": -1.9098814417837846,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:51:00",
+        "phase": "step",
+        "temperature_c": -1.8713659544285381,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:52:00",
+        "phase": "step",
+        "temperature_c": -1.833646125939788,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:53:00",
+        "phase": "step",
+        "temperature_c": -1.7967049971002789,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:54:00",
+        "phase": "step",
+        "temperature_c": -1.760525984238193,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:55:00",
+        "phase": "step",
+        "temperature_c": -1.7250928705440198,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:56:00",
+        "phase": "step",
+        "temperature_c": -1.6903897975974083,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:57:00",
+        "phase": "step",
+        "temperature_c": -1.656401257098707,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:58:00",
+        "phase": "step",
+        "temperature_c": -1.6231120828000287,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T15:59:00",
+        "phase": "step",
+        "temperature_c": -1.5905074426308123,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:00:00",
+        "phase": "step",
+        "temperature_c": -1.558572831012991,
+        "ambient_c": 0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:01:00",
+        "phase": "step",
+        "temperature_c": -1.5272940613609967,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:02:00",
+        "phase": "step",
+        "temperature_c": -1.496657258761961,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:03:00",
+        "phase": "step",
+        "temperature_c": -1.466648852831591,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:04:00",
+        "phase": "step",
+        "temperature_c": -1.437255570741316,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:05:00",
+        "phase": "step",
+        "temperature_c": -1.4084644304124174,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:06:00",
+        "phase": "step",
+        "temperature_c": -1.3802627338729674,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:07:00",
+        "phase": "step",
+        "temperature_c": -1.352638060773503,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:08:00",
+        "phase": "step",
+        "temperature_c": -1.3255782620574776,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:09:00",
+        "phase": "step",
+        "temperature_c": -1.2990714537826287,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:10:00",
+        "phase": "step",
+        "temperature_c": -1.2731060110895016,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:11:00",
+        "phase": "step",
+        "temperature_c": -1.2476705623134687,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:12:00",
+        "phase": "step",
+        "temperature_c": -1.2227539832366752,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:13:00",
+        "phase": "step",
+        "temperature_c": -1.1983453914764368,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:14:00",
+        "phase": "step",
+        "temperature_c": -1.1744341410067063,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:15:00",
+        "phase": "step",
+        "temperature_c": -1.151009816809307,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:16:00",
+        "phase": "step",
+        "temperature_c": -1.1280622296517238,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:17:00",
+        "phase": "step",
+        "temperature_c": -1.1055814109883209,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:18:00",
+        "phase": "step",
+        "temperature_c": -1.0835576079819358,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:19:00",
+        "phase": "step",
+        "temperature_c": -1.0619812786428806,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:20:00",
+        "phase": "step",
+        "temperature_c": -1.0408430870824539,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:21:00",
+        "phase": "step",
+        "temperature_c": -1.0201338988781443,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:22:00",
+        "phase": "step",
+        "temperature_c": -0.9998447765477789,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:23:00",
+        "phase": "step",
+        "temperature_c": -0.9799669751299357,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:24:00",
+        "phase": "step",
+        "temperature_c": -0.9604919378680147,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:25:00",
+        "phase": "step",
+        "temperature_c": -0.9414112919954238,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:26:00",
+        "phase": "step",
+        "temperature_c": -0.9227168446194028,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:27:00",
+        "phase": "step",
+        "temperature_c": -0.9044005787010712,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:28:00",
+        "phase": "step",
+        "temperature_c": -0.8864546491293475,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:29:00",
+        "phase": "step",
+        "temperature_c": -0.8688713788864487,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:30:00",
+        "phase": "step",
+        "temperature_c": -0.8516432553027349,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:31:00",
+        "phase": "step",
+        "temperature_c": -0.8347629263987212,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:32:00",
+        "phase": "step",
+        "temperature_c": -0.8182231973121374,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:33:00",
+        "phase": "step",
+        "temperature_c": -0.8020170268079653,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:34:00",
+        "phase": "step",
+        "temperature_c": -0.7861375238694387,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:35:00",
+        "phase": "step",
+        "temperature_c": -0.7705779443680428,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:36:00",
+        "phase": "step",
+        "temperature_c": -0.7553316878105965,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:37:00",
+        "phase": "step",
+        "temperature_c": -0.7403922941615521,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:38:00",
+        "phase": "step",
+        "temperature_c": -0.7257534407386942,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:39:00",
+        "phase": "step",
+        "temperature_c": -0.7114089391804633,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:40:00",
+        "phase": "step",
+        "temperature_c": -0.6973527324831756,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:41:00",
+        "phase": "step",
+        "temperature_c": -0.6835788921064551,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:42:00",
+        "phase": "step",
+        "temperature_c": -0.6700816151452343,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:43:00",
+        "phase": "step",
+        "temperature_c": -0.6568552215667236,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:44:00",
+        "phase": "step",
+        "temperature_c": -0.6438941515107864,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:45:00",
+        "phase": "step",
+        "temperature_c": -0.6311929626522002,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:46:00",
+        "phase": "step",
+        "temperature_c": -0.6187463276233179,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:47:00",
+        "phase": "step",
+        "temperature_c": -0.6065490314956854,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:48:00",
+        "phase": "step",
+        "temperature_c": -0.5945959693192011,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:49:00",
+        "phase": "step",
+        "temperature_c": -0.5828821437174467,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:50:00",
+        "phase": "step",
+        "temperature_c": -0.5714026625378454,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:51:00",
+        "phase": "step",
+        "temperature_c": -0.5601527365553407,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:52:00",
+        "phase": "step",
+        "temperature_c": -0.5491276772283221,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:53:00",
+        "phase": "step",
+        "temperature_c": -0.5383228945055535,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:54:00",
+        "phase": "step",
+        "temperature_c": -0.5277338946828921,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:55:00",
+        "phase": "step",
+        "temperature_c": -0.5173562783086172,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:56:00",
+        "phase": "step",
+        "temperature_c": -0.5071857381362137,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:57:00",
+        "phase": "step",
+        "temperature_c": -0.49721805712348877,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:58:00",
+        "phase": "step",
+        "temperature_c": -0.48744910647692324,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T16:59:00",
+        "phase": "step",
+        "temperature_c": -0.47787484374018974,
+        "ambient_c": 0.0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      },
+      {
+        "time": "2025-04-15T17:00:00",
+        "phase": "step",
+        "temperature_c": -0.46849131092579444,
+        "ambient_c": 0,
+        "coolant_remaining_j": 0,
+        "coolant_consumed_j": 18000.0
+      }
+    ]
+  ],
+  "events": [
+    {
+      "type": "opening",
+      "time": "2025-04-15T15:00:00",
+      "stop_id": "A",
+      "compartment": 1,
+      "duration_seconds": 60,
+      "package_ids": [
+        "CABE"
+      ]
+    },
+    {
+      "type": "delivery",
+      "time": "2025-04-15T15:00:00",
+      "stop_id": "A",
+      "compartment": 1,
+      "package_id": "CABE"
+    }
+  ],
+  "coolant_energy": [
+    {
+      "compartment": 1,
+      "initial_j": 18000.0,
+      "remaining_j": 0,
+      "consumed_j": 18000.0,
+      "exhausted_at": "2025-04-15T14:08:00"
+    },
+    {
+      "compartment": 2,
+      "initial_j": 18000.0,
+      "remaining_j": 0,
+      "consumed_j": 18000.0,
+      "exhausted_at": "2025-04-15T14:06:00"
+    }
+  ],
+  "conductances_w_k": {
+    "exterior": [
+      2.2728,
+      3.0792
+    ],
+    "divider": 0.5399999999999999
+  },
+  "comparison_case": "synthetic_fresh"
+}
