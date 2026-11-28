@@ -1,0 +1,50 @@
+{
+  "all_verified": true,
+  "context_fingerprint": "263506f29038bb166c03cf6060fd0f734a23ce523f66bf381dd40c89366d9fb4",
+  "verification_evaluations": 18,
+  "runs": [
+    {
+      "method": "genetic",
+      "seed": 7,
+      "search_evaluations": 120,
+      "verified_finalists": 3,
+      "all_verified": true
+    },
+    {
+      "method": "random",
+      "seed": 7,
+      "search_evaluations": 120,
+      "verified_finalists": 3,
+      "all_verified": true
+    },
+    {
+      "method": "genetic",
+      "seed": 19,
+      "search_evaluations": 120,
+      "verified_finalists": 3,
+      "all_verified": true
+    },
+    {
+      "method": "random",
+      "seed": 19,
+      "search_evaluations": 120,
+      "verified_finalists": 3,
+      "all_verified": true
+    },
+    {
+      "method": "genetic",
+      "seed": 41,
+      "search_evaluations": 120,
+      "verified_finalists": 3,
+      "all_verified": true
+    },
+    {
+      "method": "random",
+      "seed": 41,
+      "search_evaluations": 120,
+      "verified_finalists": 3,
+      "all_verified": true
+    }
+  ],
+  "note": "Reevaluaciones de auditoría separadas; no pertenecen al presupuesto ni alimentan la búsqueda."
+}

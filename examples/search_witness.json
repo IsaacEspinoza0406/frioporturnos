@@ -1,0 +1,186 @@
+{
+  "round": {
+    "departure": "2025-04-15T14:00:00",
+    "end": "2025-04-15T17:00:00",
+    "locality": "Suchiapa",
+    "historical_profile": "Perfil seleccionado con --climate; escenario academico sintetico",
+    "vehicle": {
+      "space": {
+        "length": 200,
+        "width": 120,
+        "height": 130
+      },
+      "max_loaded_mass_kg": 100,
+      "coolant_available_kg": 10
+    },
+    "stops": [
+      {
+        "id": "A",
+        "arrival": "2025-04-15T15:00:00",
+        "opening_seconds": 60
+      },
+      {
+        "id": "B",
+        "arrival": "2025-04-15T15:45:00",
+        "opening_seconds": 60
+      }
+    ],
+    "packages": [
+      {
+        "id": "PEDIDO_A",
+        "size": {
+          "length": 30,
+          "width": 30,
+          "height": 30
+        },
+        "mass_kg": 5,
+        "priority": 5,
+        "stop_id": "A",
+        "window_start": "2025-04-15T14:30:00",
+        "window_end": "2025-04-15T16:00:00",
+        "initial_c": -18,
+        "min_c": -22,
+        "max_c": -12
+      },
+      {
+        "id": "PEDIDO_B",
+        "size": {
+          "length": 35,
+          "width": 25,
+          "height": 20
+        },
+        "mass_kg": 3,
+        "priority": 3,
+        "stop_id": "A",
+        "window_start": "2025-04-15T14:30:00",
+        "window_end": "2025-04-15T16:00:00",
+        "initial_c": -18,
+        "min_c": -22,
+        "max_c": -12
+      },
+      {
+        "id": "PEDIDO_C",
+        "size": {
+          "length": 45,
+          "width": 35,
+          "height": 25
+        },
+        "mass_kg": 4,
+        "priority": 4,
+        "stop_id": "B",
+        "window_start": "2025-04-15T14:30:00",
+        "window_end": "2025-04-15T16:00:00",
+        "initial_c": -18,
+        "min_c": -22,
+        "max_c": -12
+      },
+      {
+        "id": "PEDIDO_D",
+        "size": {
+          "length": 25,
+          "width": 20,
+          "height": 20
+        },
+        "mass_kg": 2,
+        "priority": 2,
+        "stop_id": "B",
+        "window_start": "2025-04-15T14:30:00",
+        "window_end": "2025-04-15T16:00:00",
+        "initial_c": -18,
+        "min_c": -22,
+        "max_c": -12
+      },
+      {
+        "id": "SIN_ESPACIO",
+        "size": {
+          "length": 250,
+          "width": 250,
+          "height": 250
+        },
+        "mass_kg": 5,
+        "priority": 2,
+        "stop_id": "A",
+        "window_start": "2025-04-15T14:30:00",
+        "window_end": "2025-04-15T15:30:00",
+        "initial_c": -18,
+        "min_c": -22,
+        "max_c": -12
+      },
+      {
+        "id": "FUERA_HORARIO",
+        "size": {
+          "length": 10,
+          "width": 10,
+          "height": 10
+        },
+        "mass_kg": 1,
+        "priority": 1,
+        "stop_id": "B",
+        "window_start": "2025-04-15T15:00:00",
+        "window_end": "2025-04-15T15:30:00",
+        "initial_c": -18,
+        "min_c": -22,
+        "max_c": -12
+      }
+    ]
+  },
+  "candidate": {
+    "exterior": {
+      "length": 160,
+      "width": 100,
+      "height": 110
+    },
+    "divider_fraction": 0.4,
+    "body_mm": 100,
+    "door1_mm": 100,
+    "door2_mm": 100,
+    "divider_mm": 50,
+    "body_material": "ACADEMIC_FOAM_A",
+    "door1_material": "ACADEMIC_FOAM_A",
+    "door2_material": "ACADEMIC_FOAM_A",
+    "container_mass_kg": 20,
+    "coolant": [
+      {
+        "mass_kg": 4,
+        "size": {
+          "length": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      {
+        "mass_kg": 4,
+        "size": {
+          "length": 0,
+          "width": 0,
+          "height": 0
+        }
+      }
+    ],
+    "preferences": {
+      "PEDIDO_A": 1.0,
+      "PEDIDO_B": 0.8333333333333334,
+      "PEDIDO_C": 0.6666666666666667,
+      "PEDIDO_D": 0.5,
+      "SIN_ESPACIO": 0.33333333333333337,
+      "FUERA_HORARIO": 0.16666666666666663
+    }
+  },
+  "thermal": {
+    "initial_compartment_c": [
+      -18,
+      -18
+    ],
+    "max_step_seconds": 60
+  },
+  "optimization": {
+    "fitness": {
+      "cost_reference_mxn": 10000,
+      "mass_reference_kg": 100,
+      "completeness_weight": 1,
+      "cost_weight": 0.2,
+      "mass_weight": 0.2
+    }
+  },
+  "description": "TESTIGO DE VIABILIDAD previo a la medicion: mismos pedidos, ruta, limites y temperaturas que search_demo.json; solo aumenta aislamiento a 100 mm y refrigerante a 4 kg por compartimento. No se siembra en la busqueda."
+}

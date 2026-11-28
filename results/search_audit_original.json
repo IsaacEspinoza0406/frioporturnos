@@ -1,0 +1,15 @@
+{
+  "all_verified": true,
+  "context_fingerprint": "ab9e0f338b3a5aefe3b330ff85421c8c9c979c8502e937fb8c65bf60d0ed34d5",
+  "verification_evaluations": 3,
+  "runs": [
+    {
+      "method": "genetic",
+      "seed": 7,
+      "search_evaluations": 120,
+      "verified_finalists": 3,
+      "all_verified": true
+    }
+  ],
+  "note": "Reevaluaciones de auditoría separadas; no pertenecen al presupuesto ni alimentan la búsqueda."
+}
