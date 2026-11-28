@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "description": "Parámetros académicos para simulación, sin ficha comercial ni valores físicos certificados.",
+  "materials": {
+    "ACADEMIC_FOAM_A": {
+      "label": "Espuma académica A",
+      "values": {
+        "conductivity": {
+          "value": 0.03,
+          "unit": "W/(m K)",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "density": {
+          "value": 30,
+          "unit": "kg/m3",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "cost": {
+          "value": 4000,
+          "unit": "MXN/m3",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "min_thickness": {
+          "value": 10,
+          "unit": "mm",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "max_thickness": {
+          "value": 150,
+          "unit": "mm",
+          "nature": "academic_assumption",
+          "source": null
+        }
+      }
+    },
+    "ACADEMIC_FOAM_B": {
+      "label": "Espuma académica B",
+      "values": {
+        "conductivity": {
+          "value": 0.04,
+          "unit": "W/(m K)",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "density": {
+          "value": 25,
+          "unit": "kg/m3",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "cost": {
+          "value": 3000,
+          "unit": "MXN/m3",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "min_thickness": {
+          "value": 10,
+          "unit": "mm",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "max_thickness": {
+          "value": 150,
+          "unit": "mm",
+          "nature": "academic_assumption",
+          "source": null
+        }
+      }
+    }
+  },
+  "refrigerants": {
+    "ACADEMIC_PCM_M18": {
+      "label": "PCM académico con referencia de enfriamiento -18 °C",
+      "values": {
+        "density": {
+          "value": 1000,
+          "unit": "kg/m3",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "cost": {
+          "value": 50,
+          "unit": "MXN/kg",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "capacity": {
+          "value": 180000,
+          "unit": "J/kg",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "setpoint": {
+          "value": -18,
+          "unit": "degC",
+          "nature": "academic_assumption",
+          "source": null
+        }
+      }
+    }
+  },
+  "components": {
+    "ACADEMIC_SHELL": {
+      "label": "Herrajes y estructura de masa fija, sin aislamiento ni refrigerante",
+      "values": {
+        "mass": {
+          "value": 12,
+          "unit": "kg",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "cost": {
+          "value": 1500,
+          "unit": "MXN",
+          "nature": "academic_assumption",
+          "source": null
+        }
+      }
+    }
+  }
+}
