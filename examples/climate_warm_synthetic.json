@@ -1,0 +1,31 @@
+{
+  "metadata": {
+    "locality": "Suchiapa",
+    "latitude": 16.625,
+    "longitude": -93.1,
+    "timezone": "America/Mexico_City",
+    "unit": "degC",
+    "nature": "synthetic",
+    "source": "SINTETICO: temperatura constante para prueba controlada, no observacion ni reanalisis",
+    "period_start": "2025-04-15T14:00:00",
+    "period_end": "2025-04-15T17:00:00"
+  },
+  "hourly": [
+    {
+      "time": "2025-04-15T14:00:00",
+      "temperature_c": 40
+    },
+    {
+      "time": "2025-04-15T15:00:00",
+      "temperature_c": 40
+    },
+    {
+      "time": "2025-04-15T16:00:00",
+      "temperature_c": 40
+    },
+    {
+      "time": "2025-04-15T17:00:00",
+      "temperature_c": 40
+    }
+  ]
+}
