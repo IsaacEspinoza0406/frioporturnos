@@ -1,0 +1,131 @@
+# Búsqueda y aptitud de Fase 3
+
+La [propuesta](FrioPorTurnos_Propuesta_Actualizada.md) fija el alcance. La búsqueda
+usa exclusivamente el [evaluador térmico](../frioporturnos/thermal.py) construido
+en Fase 2 y conserva sus [supuestos físicos](Modelo_Termico.md).
+
+## Genotipo y decodificación
+
+El orden de los reales es largo, ancho, alto (cm); fracción del divisor;
+espesor de cuerpo, puerta 1 y puerta 2 (mm); refrigerante 1 y 2 (kg); claves de
+preferencia de los paquetes en orden lexicográfico de identificador. Hay 9+n
+reales y tres identificadores categóricos de material (cuerpo, puerta 1, puerta 2).
+
+El rango dimensional es [120, min(220, vehículo_largo)], [80, min(130, vehículo_ancho)]
+y [90, min(150, vehículo_alto)]. Un máximo menor al mínimo aborta el escenario.
+Los espesores usan los intervalos del material elegido, sin discretización.
+El material del cuerpo debe admitir también el espesor fijo del divisor tomado
+de la configuración de entrada. Refrigerante y componentes se fijan por
+`ThermalSettings`, igual para ambas búsquedas. El reparto del refrigerante tiene
+masa total máxima igual a la disponibilidad del vehículo.
+
+La fracción está en [10⁻⁶, 1−10⁻⁶]. Este margen numérico evita los extremos
+degenerados; no supone una construcción viable ni impone tamaño mínimo de pedido.
+La viabilidad interior y el volumen reservado se comprueban en el evaluador.
+
+La decodificación usa las medidas del genotipo reparado, sin redondeo ni ajustes
+posteriores a la evaluación. El evaluador deriva masa vacía, costo y dimensiones
+del refrigerante. El resultado reporta tanto los genes como el candidato físico
+evaluado. El material y espesor del divisor, prioridades, ventanas, recorrido,
+temperaturas, parámetros térmicos y clima no evolucionan.
+
+## Aptitud y restricciones
+
+Para válidos, maximizar:
+
+```text
+F = wC × completitud_termica_pct / 100
+    − wK × costo_MXN / referencia_costo_MXN
+    − wM × masa_al_salir_kg / referencia_masa_kg
+```
+
+Los cinco parámetros son positivos. Los valores predeterminados son pesos 1,
+0.2 y 0.2; costo de referencia 10000 MXN; masa de referencia igual al máximo
+del escenario (100 kg en la demostración). Son referencias académicas fijas,
+no precios reales ni estimaciones obtenidas de la población. Los cocientes
+pueden superar uno y la aptitud válida puede ser negativa. Se modifican con
+`optimization.fitness` en el JSON y se exportan en cada informe.
+
+Cada candidato llama a `evaluate_complete`. Una excepción `InvalidDesign` se
+registra como rechazo físico con el mensaje original. Si la evaluación termina,
+se conserva la validez del evaluador; se anotan ausencia de carga y las primeras
+violaciones térmicas por paquete. No se premia una completitud alta de un diseño
+térmicamente inválido. Todos los inválidos tienen aptitud nula (`null`) y rango
+de selección inferior al de cualquier válido. No se usa magnitud de violación
+para ordenar inválidos. Los fallos de clima o entradas abortan con su error.
+
+## Operadores y presupuesto
+
+Un `random.Random(seed)` local controla todas las decisiones. Para crear un
+individuo se eligen materiales equiprobables, dimensiones/espesores/claves
+uniformes en sus rangos, masa total de refrigerante uniforme entre 0 y máximo,
+y una fracción uniforme para repartirla. Es un muestreo explícito común a ambas
+búsquedas; no se afirma que sea uniforme respecto de todos los diseños físicos.
+
+El AG usa torneo de tres individuos con reemplazo. La selección compara primero
+validez y después aptitud; los empates conservan el primer elemento obtenido.
+Con probabilidad 0.9, cada real del hijo es `α a + (1−α) b`, con α uniforme
+independiente por gen, y cada material se toma de uno de los dos padres al azar.
+En otro caso se copia el primer padre. La mutación cambia cada real con
+probabilidad 0.2 mediante ruido normal con desviación 0.1 del ancho de su
+intervalo. Cada categoría también puede cambiar con probabilidad 0.2 a otra
+opción admitida. Se recortan rangos según el nuevo material y se reduce
+proporcionalmente la suma de refrigerante si supera el máximo. Esto no repara
+acomodos ni resultados térmicos: los decide el evaluador existente.
+
+Los dos mejores individuos se conservan como élites sin llamadas adicionales.
+Los demás puestos provienen de hijos evaluados. El último grupo puede quedar
+parcial para terminar exactamente en el presupuesto, incluso si este es menor
+que una población. La población mínima configurable es 2; el elitismo debe ser
+menor que el tamaño de población para permitir progreso.
+
+La búsqueda aleatoria sigue muestreando independientemente con el mismo
+generador de individuos. Para una semilla común comparte exactamente la población
+inicial con el AG. Ambas usan un presupuesto de **llamadas al evaluador**, no
+de tiempo de CPU: una propuesta inválida temprana o repetida también consume una
+llamada. No hay caché, rechazo gratuito ni reevaluaciones ocultas de los élites.
+Los costos computacionales de las llamadas pueden diferir. Las auditorías son
+explícitas y ajenas al presupuesto; no retroalimentan ninguna búsqueda.
+
+## Archivo, historial y reproducibilidad
+
+Se consideran todos los válidos de toda la corrida, no solo la última generación.
+Se ordenan por aptitud y, ante empate, por primera evaluación. Se conservan los
+tres mejores con identidad física distinta. La identidad es SHA-256 de una
+representación canónica de la configuración evaluada sin preferencias y del
+acomodo ordenado por identificador. Se normalizan números equivalentes, sin
+redondear ni agrupar diseños cercanos. Dos juegos de claves que producen la
+misma configuración y posiciones cuentan como un único finalista.
+
+El historial registra mejor y media de aptitud de los válidos de la población,
+cantidad de válidos, nuevas evaluaciones y acumuladas, y mejor aptitud global.
+Incluye élites conservados en las estadísticas de población. Con cero válidos
+la media y el mejor son `null`, no cero. Para búsqueda aleatoria se registran
+lotes del mismo tamaño nominal. El registro por evaluación distingue llamadas
+repetidas, validez, restricciones, genes, métricas e identidad física.
+
+El contexto copia los insumos para mantenerlos fijos durante la corrida. Un
+SHA-256 vincula ronda, plantilla, catálogo, parámetros térmicos, aptitud, metadatos
+y toda la serie de clima. El [verificador](../frioporturnos/verify_search.py)
+comprueba esa huella y vuelve a evaluar cada genotipo finalista. Exige coincidencia
+de configuración, acomodo, métricas, aptitud, eventos y todas las curvas.
+Sus evaluaciones se reportan aparte como `verification_evaluations`.
+Las pruebas confirman reproducibilidad exacta en Python 3.12.7 con la misma
+semilla; no se promete identidad binaria entre versiones distintas de Python.
+
+## Experimento de demostración
+
+El [escenario separado](../examples/search_demo.json) tiene cuatro pedidos
+compatibles y dos pendientes identificables. Se conservó el candidato inicialmente
+insuficiente y se creó un [testigo viable](../examples/search_witness.json) sin
+alterar la ronda. El testigo se verificó antes de las comparaciones y no se
+inyectó en la población. Las semillas son 7, 19 y 41; población 20; presupuesto
+120 por método y semilla. Se probaron 40 °C sintéticos y el perfil histórico local
+de Suchiapa para el 15 de abril de 2025. Las comparaciones no desplazan fechas.
+
+Los resultados medidos y comandos exactos están en el [README](../README.md).
+La búsqueda aleatoria gana en el sintético con semilla 7; se conserva ese resultado.
+Estos experimentos no demuestran superioridad general ni que se encontró el
+óptimo global. La calidad térmica sigue dependiendo del modelo académico de
+Fase 2. La Fase 4 podrá representar el acomodo, las curvas y la evolución sin
+cambiar lo evaluado en estos informes. Esa interfaz no se implementa aquí.
