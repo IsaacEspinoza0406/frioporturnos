@@ -1,0 +1,43 @@
+{
+  "round": {
+    "departure": "2025-04-15T14:00:00",
+    "end": "2025-04-15T17:00:00",
+    "locality": "Suchiapa",
+    "historical_profile": "SINTETICO: sin clima incorporado",
+    "vehicle": {
+      "space": {"length": 200, "width": 120, "height": 130},
+      "max_loaded_mass_kg": 100,
+      "coolant_available_kg": 10
+    },
+    "stops": [
+      {"id": "A", "arrival": "2025-04-15T15:00:00", "opening_seconds": 60},
+      {"id": "B", "arrival": "2025-04-15T15:45:00", "opening_seconds": 60}
+    ],
+    "packages": [
+      {"id": "CABE", "size": {"length": 30, "width": 30, "height": 30},
+       "mass_kg": 5, "priority": 5, "stop_id": "A",
+       "window_start": "2025-04-15T14:30:00", "window_end": "2025-04-15T15:30:00",
+       "initial_c": -18, "min_c": -22, "max_c": -12},
+      {"id": "SIN_ESPACIO", "size": {"length": 88, "width": 88, "height": 88},
+       "mass_kg": 5, "priority": 3, "stop_id": "A",
+       "window_start": "2025-04-15T14:30:00", "window_end": "2025-04-15T15:30:00",
+       "initial_c": -18, "min_c": -22, "max_c": -12},
+      {"id": "FUERA_HORARIO", "size": {"length": 10, "width": 10, "height": 10},
+       "mass_kg": 1, "priority": 1, "stop_id": "B",
+       "window_start": "2025-04-15T15:00:00", "window_end": "2025-04-15T15:30:00",
+       "initial_c": -18, "min_c": -22, "max_c": -12}
+    ]
+  },
+  "candidate": {
+    "exterior": {"length": 160, "width": 100, "height": 110},
+    "divider_fraction": 0.4,
+    "body_mm": 50, "door1_mm": 50, "door2_mm": 50, "divider_mm": 50,
+    "body_material": "SINTETICO", "door1_material": "SINTETICO", "door2_material": "SINTETICO",
+    "container_mass_kg": 20,
+    "coolant": [
+      {"mass_kg": 2, "size": {"length": 58, "width": 90, "height": 5}},
+      {"mass_kg": 2, "size": {"length": 87, "width": 90, "height": 5}}
+    ],
+    "preferences": {"CABE": 1.0, "SIN_ESPACIO": 0.8, "FUERA_HORARIO": 0.5}
+  }
+}
