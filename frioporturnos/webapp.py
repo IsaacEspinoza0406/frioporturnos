@@ -1,0 +1,333 @@
+"""Aplicación de exposición local, biblioteca estándar, sin red externa."""
+
+import argparse
+import json
+import sys
+import threading
+import time
+import uuid
+from copy import deepcopy
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from .climate import ClimateProfile
+from .evaluation import InputError, InvalidDesign
+from .optimization import SearchParameters, compare_searches, run_search
+from .optimize import load_context
+
+ROOT = Path(__file__).resolve().parents[1]
+STATIC = Path(__file__).resolve().parent / "web"
+SCENARIOS = {
+    "original": ("Ronda original · 3 pedidos", "examples/thermal.json"),
+    "demo": ("Ronda de demostración · 6 pedidos", "examples/search_demo.json"),
+    "no_valid": ("Prueba controlada sin soluciones · temperatura inicial fuera de rango", "examples/no_valid.json"),
+}
+CLIMATES = {
+    "historical": ("Suchiapa · histórico ERA5 2025", "data/climate/suchiapa_2025.json"),
+    "fresh": ("Ambiente fresco · SINTÉTICO 0 °C", "examples/climate_fresh_synthetic.json"),
+    "warm": ("Ambiente cálido · SINTÉTICO 40 °C", "examples/climate_warm_synthetic.json"),
+}
+SAVED = {
+    "initial": {"label": "A. Diseño inicial vs. diseño optimizado", "scenario": "original",
+                "climate": "historical", "report": "search_original_historical.json",
+                "reference": "search_reference_historical.json", "seed": 7},
+    "three": {"label": "B. Tres diseños para una ronda", "scenario": "demo", "climate": "historical",
+              "report": "search_compare_historical.json", "reference": "search_demo_reference_historical.json",
+              "seed": 41},
+    "random_wins": {"label": "Comparación cálida · la búsqueda aleatoria gana con semilla 7",
+                    "scenario": "demo", "climate": "warm", "report": "search_compare_synthetic.json",
+                    "reference": None, "seed": 7},
+}
+
+
+def read_json(path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def available_options():
+    climates = []
+    for key, (label, path) in CLIMATES.items():
+        profile = ClimateProfile.load(ROOT / path)
+        climates.append({"id": key, "label": label, **profile.metadata})
+    scenarios = []
+    for key, (label, path) in SCENARIOS.items():
+        data = read_json(ROOT / path)
+        r = data["round"]
+        compatible = []
+        for profile in climates:
+            if profile["locality"] == r["locality"]:
+                compatible.append(profile["id"])
+        scenarios.append({"id": key, "label": label, "locality": r["locality"],
+                          "departure": r["departure"], "end": r["end"],
+                          "package_count": len(r["packages"]), "climates": compatible})
+    return {"scenarios": scenarios, "climates": climates,
+            "saved": [{"id": key, "label": v["label"]} for key, v in SAVED.items()],
+            "limits": {"population": [2, 100], "budget": [1, 2000]}}
+
+
+def make_view(report, scenario, climate, reference, origin, label, default_seed, elapsed=None):
+    # Los límites térmicos no estaban en los informes antiguos. Se adjunta el
+    # escenario original y se vincula a su huella; no se inventan límites en JS.
+    data = read_json(ROOT / SCENARIOS[scenario][1])
+    return {"view_schema_version": 1, "origin": origin, "label": label,
+            "created_at_utc": datetime.now(timezone.utc).isoformat(),
+            "scenario_id": scenario, "climate_id": climate,
+            "scenario": data["round"], "report": report, "reference": reference,
+            "default_seed": default_seed, "default_method": "genetic",
+            "elapsed_seconds": elapsed, "academic_model": True,
+            "reference_note": ("Diseño inicial guardado; no consume el presupuesto de búsqueda" if origin == "saved"
+                               else "Diseño inicial reevaluado una vez, aparte del presupuesto por método")}
+
+
+def saved_view(key):
+    if key not in SAVED:
+        raise InputError("Resultado guardado desconocido")
+    item = SAVED[key]
+    report = read_json(ROOT / "results" / item["report"])
+    context = load_context(ROOT / SCENARIOS[item["scenario"]][1], ROOT / CLIMATES[item["climate"]][1])
+    if report["context_fingerprint"] != context.fingerprint:
+        raise InputError("Los insumos cambiaron: el informe guardado no corresponde al escenario actual")
+    reference = read_json(ROOT / "results" / item["reference"]) if item["reference"] else None
+    view = make_view(report, item["scenario"], item["climate"], reference, "saved", item["label"], item["seed"])
+    view["saved_file"] = item["report"]
+    return view
+
+
+def validate_request(data):
+    if not isinstance(data, dict):
+        raise InputError("Se requiere un objeto JSON con los parámetros de corrida")
+    if set(data) - {"scenario", "climate", "seed", "population", "budget", "action"}:
+        raise InputError("Parámetro de corrida desconocido")
+    if (not isinstance(data.get("scenario"), str) or not isinstance(data.get("climate"), str) or
+            data["scenario"] not in SCENARIOS or data["climate"] not in CLIMATES):
+        raise InputError("Elija un escenario y un perfil climático disponibles")
+    if data.get("action") not in ("genetic", "compare"):
+        raise InputError("Acción inválida: elija algoritmo genético o comparación")
+    for key, minimum, maximum in (("seed", 0, 4294967295), ("population", 2, 100), ("budget", 1, 2000)):
+        value = data.get(key)
+        if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
+            raise InputError(f"{key}: indique un entero entre {minimum} y {maximum}")
+    return SearchParameters(seed=data["seed"], population_size=data["population"], budget=data["budget"],
+                            elite_count=min(2, data["population"] - 1))
+
+
+class BusyError(ValueError):
+    pass
+
+
+class JobService:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.jobs = {}
+        self.views = {}
+        self.active = None
+
+    def start(self, data):
+        params = validate_request(data)
+        with self.lock:
+            if self.active:
+                raise BusyError("Ya hay una corrida en curso. Espere a que termine")
+            # La validación del contexto ocurre antes de aceptar el trabajo.
+            context = load_context(ROOT / SCENARIOS[data["scenario"]][1], ROOT / CLIMATES[data["climate"]][1])
+            key = uuid.uuid4().hex
+            self.active = key
+            if len(self.jobs) >= 8:
+                self.jobs.pop(next(iter(self.jobs)))
+            self.jobs[key] = {"id": key, "state": "running", "started": time.monotonic(),
+                              "parameters": deepcopy(data), "message": "Evaluando diseños en segundo plano"}
+        thread = threading.Thread(target=self._run, args=(key, data.copy(), params, context), daemon=True)
+        thread.start()
+        return self.status(key)
+
+    def _run(self, key, data, params, context):
+        try:
+            if data["action"] == "compare":
+                report = compare_searches(context, (params.seed,), params)
+                runs = report["runs"]
+            else:
+                report = run_search(context, "genetic", params)
+                runs = [report]
+            reference = context.evaluate_candidate(context.template)
+            elapsed = time.monotonic() - self.jobs[key]["started"]
+            view = make_view(report, data["scenario"], data["climate"], reference, "new",
+                             "Nueva ejecución · parámetros seleccionados", params.seed, elapsed)
+            view["requested_parameters"] = data
+            no_solutions = not any(run["finalists"] for run in runs)
+            with self.lock:
+                self.jobs[key].update(state="no_solutions" if no_solutions else "completed", view=view,
+                    elapsed_seconds=elapsed,
+                    message="Corrida terminada sin diseños válidos" if no_solutions else "Corrida completada")
+        except Exception as exc:
+            # El error queda separado de un resultado sin soluciones.
+            with self.lock:
+                self.jobs[key].update(state="error", error_type=type(exc).__name__,
+                                      message=f"No se pudo completar la corrida: {exc}")
+        finally:
+            with self.lock:
+                self.active = None
+
+    def status(self, key):
+        with self.lock:
+            job = self.jobs.get(key)
+            if job is None:
+                raise KeyError("Corrida no encontrada o expirada; descargue el JSON para conservarla")
+            return {**{k: v for k, v in job.items() if k not in ("view", "started")},
+                    "elapsed_seconds": job.get("elapsed_seconds", time.monotonic() - job["started"])}
+
+    def result(self, key):
+        with self.lock:
+            if key not in self.jobs:
+                raise KeyError("Corrida no encontrada")
+            if "view" not in self.jobs[key]:
+                raise BusyError("El resultado todavía no está disponible")
+            return self.jobs[key]["view"]
+
+    def downloadable(self, view):
+        """Conserva el mismo objeto que recibió la pantalla para descargarlo por HTTP."""
+        with self.lock:
+            key = uuid.uuid4().hex
+            if len(self.views) >= 16:
+                self.views.pop(next(iter(self.views)))
+            view["download_url"] = f"/api/download/{key}"
+            self.views[key] = view
+        return view
+
+    def download(self, key, query):
+        with self.lock:
+            if key not in self.views:
+                raise KeyError("Resultado expirado; vuelva a abrirlo para descargarlo")
+            view = self.views[key]
+        fields = {k: v[-1] for k, v in parse_qs(query, keep_blank_values=True).items()}
+        if set(fields) - {"run_index", "design", "package_id", "base_z_layer"}:
+            raise InputError("Selección de descarga inválida")
+        try:
+            index = int(fields.get("run_index", 0))
+            runs = view["report"].get("runs", [view["report"]])
+            if not 0 <= index < len(runs):
+                raise ValueError()
+        except ValueError as exc:
+            raise InputError("Corrida seleccionada no disponible") from exc
+        fields["run_index"] = index
+        return {**view, "displayed_selection": fields}
+
+
+class LocalServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, port=8000, service=None):
+        self.service = service or JobService()
+        super().__init__(("127.0.0.1", port), Handler)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, format_, *args):
+        pass
+
+    def send_bytes(self, payload, content_type, status=200, filename=None):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if filename:
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; "
+                         "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'")
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def json(self, data, status=200):
+        self.send_bytes(json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8"),
+                        "application/json; charset=utf-8", status)
+
+    def local_request(self):
+        port = self.server.server_port
+        hosts = (f"127.0.0.1:{port}", f"localhost:{port}")
+        if self.headers.get("Host") not in hosts:
+            raise InputError("Utilice la dirección local de la aplicación")
+        origin = self.headers.get("Origin")
+        if origin and origin not in tuple(f"http://{host}" for host in hosts):
+            raise InputError("Origen de solicitud incompatible con la aplicación local")
+
+    def do_GET(self):
+        try:
+            self.local_request()
+            path = urlsplit(self.path).path
+            static_files = {"/": ("index.html", "text/html; charset=utf-8"),
+                            "/app.js": ("app.js", "application/javascript; charset=utf-8"),
+                            "/app.css": ("app.css", "text/css; charset=utf-8")}
+            if path in static_files:
+                name, mime = static_files[path]
+                return self.send_bytes((STATIC / name).read_bytes(), mime)
+            if path == "/api/options":
+                return self.json(available_options())
+            if path.startswith("/api/saved/"):
+                return self.json(self.server.service.downloadable(saved_view(path.rsplit("/", 1)[1])))
+            if path.startswith("/api/download/"):
+                view = self.server.service.download(path.rsplit("/", 1)[1], urlsplit(self.path).query)
+                payload = json.dumps(view, ensure_ascii=False, allow_nan=False, indent=2).encode("utf-8")
+                return self.send_bytes(payload, "application/json; charset=utf-8",
+                                       filename=f"frioporturnos-{view['origin']}-{view['scenario_id']}.json")
+            parts = path.strip("/").split("/")
+            if parts[:2] == ["api", "jobs"] and len(parts) in (3, 4):
+                if len(parts) == 4 and parts[3] == "result":
+                    view = self.server.service.result(parts[2])
+                    if "download_url" not in view:
+                        self.server.service.downloadable(view)
+                    return self.json(view)
+                if len(parts) == 3:
+                    return self.json(self.server.service.status(parts[2]))
+            self.json({"error": "Recurso no encontrado"}, 404)
+        except (InputError, InvalidDesign) as exc:
+            self.json({"error": str(exc)}, 400)
+        except BusyError as exc:
+            self.json({"error": str(exc)}, 409)
+        except KeyError as exc:
+            self.json({"error": str(exc)}, 404)
+        except (OSError, ValueError) as exc:
+            self.json({"error": f"No se pudo leer el recurso local: {exc}"}, 500)
+
+    def do_POST(self):
+        try:
+            self.local_request()
+            if self.path != "/api/jobs":
+                return self.json({"error": "Recurso no encontrado"}, 404)
+            length = int(self.headers.get("Content-Length", 0))
+            if not 0 < length <= 4096:
+                raise InputError("Solicitud vacía o demasiado grande")
+            if self.headers.get_content_type() != "application/json":
+                raise InputError("Envíe los parámetros como application/json")
+            data = json.loads(self.rfile.read(length).decode("utf-8"))
+            return self.json(self.server.service.start(data), 202)
+        except (InputError, InvalidDesign, ValueError, UnicodeError) as exc:
+            self.json({"error": str(exc)}, 409 if isinstance(exc, BusyError) else 400)
+        except OSError as exc:
+            self.json({"error": f"No se pudo cargar un archivo local: {exc}"}, 500)
+
+
+def main():
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description="FríoPorTurnos · interfaz local sin internet")
+    parser.add_argument("--port", type=int, default=8000)
+    args = parser.parse_args()
+    if not 1 <= args.port <= 65535:
+        parser.error("El puerto debe estar entre 1 y 65535")
+    try:
+        server = LocalServer(args.port)
+    except OSError as exc:
+        parser.exit(2, f"No se pudo abrir el puerto {args.port}: {exc}. Pruebe --port 8001\n")
+    print(f"FríoPorTurnos: http://127.0.0.1:{args.port} · Ctrl+C para detener", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

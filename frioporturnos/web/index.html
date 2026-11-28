@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FríoPorTurnos · Laboratorio de reparto</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<header><div class="brand"><span class="brand-icon" aria-hidden="true">❄</span><div><h1>FríoPorTurnos</h1><p>Laboratorio de reparto refrigerado</p></div></div><span class="pill">LOCAL · SIN INTERNET</span></header>
+<main>
+  <aside>
+    <section class="card"><p class="eyebrow">EXPOSICIÓN</p><h2>Demostraciones listas</h2><p>Abre resultados guardados y comprobados, sin esperar una búsqueda.</p>
+      <div id="saved-buttons" class="button-stack"></div>
+    </section>
+    <section class="card"><p class="eyebrow">EXPERIMENTAR</p><h2>Una nueva corrida</h2>
+      <form id="run-form"><fieldset id="controls">
+        <label>Escenario<select id="scenario" required></select></label>
+        <label>Perfil climático<select id="climate" required></select></label>
+        <p id="input-context" class="muted"></p>
+        <div class="fields"><label>Semilla<input id="seed" type="number" min="0" max="4294967295" value="41" required></label><label>Población<input id="population" type="number" min="2" max="100" value="20" required></label></div>
+        <label>Evaluaciones por método<input id="budget" type="number" min="1" max="2000" value="120" required></label>
+        <button type="submit" class="primary" id="run-button">Ejecutar algoritmo genético</button>
+        <button type="button" id="compare-button">Comparar con búsqueda aleatoria</button>
+      </fieldset></form>
+      <p class="muted">La comparación nueva usa la semilla elegida y el mismo presupuesto por método. Los pesos y referencias son los del escenario.</p>
+      <div id="job-status" role="status" aria-live="polite">Listo para ejecutar.</div>
+      <div id="error" role="alert" hidden></div>
+    </section>
+    <p class="footnote">Modelo térmico y costos académicos. Los materiales son supuestos de simulación. La validez se refiere al modelo, no a una certificación física.</p>
+  </aside>
+  <div class="workspace">
+    <section class="card result-header"><div><p id="origin" class="eyebrow">CARGANDO DEMOSTRACIÓN</p><h2 id="view-title">Diseño inicial vs. diseño optimizado</h2><p id="view-context"></p></div><a id="download" class="download-button" role="button" aria-disabled="true">Descargar JSON visible</a></section>
+    <section class="card" id="reference-section" hidden><h2>Antes y después</h2><p>Mismos pedidos, horarios, clima y restricciones. Selecciona el diseño inicial abajo para revisar su primera desviación.</p><div id="reference-summary" class="table-wrap"></div></section>
+    <section class="card" id="comparison-section" hidden><h2>Comparación de métodos</h2><p id="comparison-message"></p><div id="comparison-table" class="table-wrap"></div></section>
+    <section class="card"><div class="section-head"><h2>Resultados de la búsqueda</h2><label>Corrida que se muestra<select id="run-selector"></select></label></div><p id="run-summary"></p><p id="fitness-description" class="muted"></p><div id="finalists" class="table-wrap"></div><p id="no-solutions" class="empty" hidden></p></section>
+    <section class="card" id="detail-section" hidden>
+      <div class="section-head"><h2>Explorar un diseño</h2><label>Diseño<select id="design-selector"></select></label></div>
+      <div id="metrics" class="metrics"></div><div id="design-description"></div>
+      <h3>Acomodo · vista superior a escala</h3>
+      <div class="section-head"><p class="muted">Coordenadas en cm. Las puertas están en extremos opuestos. Selecciona una base Z para separar paquetes apilados.</p><label>Altura de base Z<select id="layer-selector"></select></label></div>
+      <div id="layout" class="svg-wrap"></div><p id="layout-caption" class="muted"></p><div id="placements" class="table-wrap"></div>
+      <h3>Paquetes pendientes</h3><div id="pending" class="table-wrap"></div>
+      <h3>Temperatura hasta la entrega</h3><label class="compact">Paquete cargado<select id="package-selector"></select></label>
+      <p id="thermal-note"></p><div id="thermal-chart" class="svg-wrap"></div>
+      <p class="legend">Azul: temperatura del paquete · rojo discontinuo: límites · ámbar: aperturas de su compartimento · verde: entrega · cruz roja: primera desviación.</p>
+      <details><summary>Refrigerante: energía finita por compartimento</summary><div id="coolant" class="table-wrap"></div></details>
+    </section>
+    <section class="card"><h2 id="history-title">Evolución de la aptitud</h2><p>Azul: mejor válido de la población · violeta: promedio de válidos. Un hueco significa que no hubo válidos.</p><div id="history-chart" class="svg-wrap"></div><div id="history-table" class="table-wrap"></div></section>
+    <section class="card" id="common-history-section" hidden><h2>Mejor aptitud acumulada por evaluaciones</h2><p>Azul: AG · ámbar: aleatoria. Cada curva usa sus evaluaciones acumuladas como eje común. Los inválidos y duplicados consumen presupuesto en ambos métodos.</p><div id="common-history" class="svg-wrap"></div></section>
+    <footer>FríoPorTurnos · Fundamentos de Inteligencia Artificial · Fase 4</footer>
+  </div>
+</main>
+<noscript>Activa JavaScript para utilizar la interfaz. Los comandos de terminal siguen disponibles.</noscript>
+</body>
+</html>
