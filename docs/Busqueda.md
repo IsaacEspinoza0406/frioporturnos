@@ -1,6 +1,6 @@
 # Búsqueda y aptitud de Fase 3
 
-La [propuesta](FrioPorTurnos_Propuesta_Actualizada.md) fija el alcance. La búsqueda
+La propuesta académica original fija el alcance. La búsqueda
 usa exclusivamente el [evaluador térmico](../frioporturnos/thermal.py) construido
 en Fase 2 y conserva sus [supuestos físicos](Modelo_Termico.md).
 

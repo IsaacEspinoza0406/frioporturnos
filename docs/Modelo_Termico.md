@@ -1,6 +1,6 @@
 # Modelo académico de Fase 2
 
-La [propuesta](FrioPorTurnos_Propuesta_Actualizada.md) es la fuente de verdad.
+La propuesta académica original es la fuente de verdad.
 Este documento fija decisiones técnicas que aquella deja abiertas. La simulación
 no es una certificación de conservación de alimentos. No modifica el recorrido,
 las prioridades ni las ventanas de recepción.
