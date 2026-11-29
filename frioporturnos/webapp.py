@@ -13,12 +13,15 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from .climate import ClimateProfile
+from .custom_scenarios import (CUSTOM_LIMITS, WEB_CATALOG_VERSION, CustomInputError,
+                               build_custom_context, custom_catalog, custom_options, repeat_request, round_view)
 from .evaluation import InputError, InvalidDesign
 from .optimization import SearchParameters, compare_searches, run_search
 from .optimize import load_context
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = Path(__file__).resolve().parent / "web"
+MAX_JOB_BODY = 128 * 1024
 SCENARIOS = {
     "original": ("Ronda original · 3 pedidos", "examples/thermal.json"),
     "demo": ("Ronda de demostración · 6 pedidos", "examples/search_demo.json"),
@@ -63,22 +66,26 @@ def available_options():
                           "departure": r["departure"], "end": r["end"],
                           "package_count": len(r["packages"]), "climates": compatible})
     return {"scenarios": scenarios, "climates": climates,
-            "saved": [{"id": key, "label": v["label"]} for key, v in SAVED.items()],
+            "custom_climates": custom_options(), "custom_limits": dict(CUSTOM_LIMITS),
+            "custom_catalog_version": WEB_CATALOG_VERSION, "saved": [{"id": key, "label": v["label"]} for key, v in SAVED.items()],
             "limits": {"population": [2, 100], "budget": [1, 2000]}}
 
 
-def make_view(report, scenario, climate, reference, origin, label, default_seed, elapsed=None):
-    # Los límites térmicos no estaban en los informes antiguos. Se adjunta el
-    # escenario original y se vincula a su huella; no se inventan límites en JS.
-    data = read_json(ROOT / SCENARIOS[scenario][1])
-    return {"view_schema_version": 1, "origin": origin, "label": label,
+def make_view(report, scenario, climate, reference, origin, label, default_seed, elapsed=None, *, custom=None):
+    # Las demos se vinculan al escenario original, incluidos los límites térmicos.
+    round_ = round_view(custom.context.round) if custom else read_json(ROOT / SCENARIOS[scenario][1])["round"]
+    reference_note = ("Diseño inicial guardado; no consume el presupuesto de búsqueda" if origin == "saved"
+                      else "Diseño inicial reevaluado una vez, aparte del presupuesto por método")
+    view = {"view_schema_version": 1, "origin": origin, "label": label,
             "created_at_utc": datetime.now(timezone.utc).isoformat(),
             "scenario_id": scenario, "climate_id": climate,
-            "scenario": data["round"], "report": report, "reference": reference,
+            "scenario": round_, "report": report, "reference": reference,
             "default_seed": default_seed, "default_method": "genetic",
             "elapsed_seconds": elapsed, "academic_model": True,
-            "reference_note": ("Diseño inicial guardado; no consume el presupuesto de búsqueda" if origin == "saved"
-                               else "Diseño inicial reevaluado una vez, aparte del presupuesto por método")}
+            "reference_note": None if custom else reference_note}
+    if custom:
+        view["inputs"] = custom.provenance()
+    return view
 
 
 def saved_view(key):
@@ -117,31 +124,94 @@ class BusyError(ValueError):
     pass
 
 
+def _comparison_baseline(job_id, view):
+    report, round_ = view["report"], view["scenario"]
+    runs = []
+    for run in report.get("runs", [report]):
+        finalist = run["finalists"][0] if run["finalists"] else None
+        evaluation = finalist["evaluation"] if finalist else None
+        runs.append({
+            "method": run["method"],
+            "seed": run["parameters"]["seed"],
+            "evaluations": run["evaluations_performed"],
+            "valid_evaluations": run["valid_evaluations"],
+            "best_fitness": finalist["fitness"] if finalist else None,
+            "best_cost_mxn": evaluation["accounting"]["cost_mxn"] if evaluation else None,
+            "best_mass_kg": evaluation["loaded_mass_kg"] if evaluation else None,
+            "best_completeness_pct": evaluation["thermal_weighted_completeness_pct"] if evaluation else None,
+            "best_completed_count": evaluation["completed_count"] if evaluation else None,
+        })
+    return {"base_job_id": job_id,
+            "base": {"locality": round_["locality"], "departure": round_["departure"], "end": round_["end"],
+                     "climate_id": view["climate_id"], "context_fingerprint": report["context_fingerprint"],
+                     "runs": runs}}
+
+
 class JobService:
     def __init__(self):
         self.lock = threading.Lock()
         self.jobs = {}
         self.views = {}
+        self.job_download_handles = {}
         self.active = None
 
+    def _repeat(self, data):
+        job_id = data["repeat_of"]
+        if not isinstance(job_id, str) or len(job_id) != 32:
+            raise CustomInputError("repeat_of", "Identificador de corrida base inválido")
+        base = self.jobs.get(job_id)
+        if not base or not base.get("catalog") or not base.get("view"):
+            raise CustomInputError("repeat_of", "La corrida personalizada base ya no está disponible")
+        view = base["view"]
+        try:
+            run = build_custom_context(repeat_request(view["requested_parameters"], data), catalog=base["catalog"])
+        except CustomInputError as exc:
+            if exc.field in ("round.departure", "round.end"):
+                raise CustomInputError("date", str(exc)) from exc
+            raise
+        return run, _comparison_baseline(job_id, view)
+
     def start(self, data):
-        params = validate_request(data)
+        custom, climate_comparison = None, None
+        if not isinstance(data, dict):
+            validate_request(data)
         with self.lock:
             if self.active:
                 raise BusyError("Ya hay una corrida en curso. Espere a que termine")
-            # La validación del contexto ocurre antes de aceptar el trabajo.
-            context = load_context(ROOT / SCENARIOS[data["scenario"]][1], ROOT / CLIMATES[data["climate"]][1])
+            if "repeat_of" in data:
+                custom, climate_comparison = self._repeat(data)
+            elif "round" in data:
+                custom = build_custom_context(data)
+
+            if custom:
+                data, params, context = custom.request, custom.parameters, custom.context
+                progress_parameters = {k: data[k] for k in ("climate", "action", "seed", "population", "budget")}
+                progress_parameters.update(scenario="custom", package_count=len(context.round.packages))
+            else:
+                params = validate_request(data)
+                context = load_context(ROOT / SCENARIOS[data["scenario"]][1], ROOT / CLIMATES[data["climate"]][1])
+                progress_parameters = deepcopy(data)
+
             key = uuid.uuid4().hex
             self.active = key
             if len(self.jobs) >= 8:
                 self.jobs.pop(next(iter(self.jobs)))
             self.jobs[key] = {"id": key, "state": "running", "started": time.monotonic(),
-                              "parameters": deepcopy(data), "message": "Evaluando diseños en segundo plano"}
-        thread = threading.Thread(target=self._run, args=(key, data.copy(), params, context), daemon=True)
-        thread.start()
+                              "parameters": progress_parameters, "catalog": context.catalog if custom else None,
+                              "message": "Evaluando diseños en segundo plano"}
+        thread = threading.Thread(target=self._run,
+                                  args=(key, data.copy(), params, context, custom, climate_comparison), daemon=True)
+        try:
+            thread.start()
+        except RuntimeError:
+            with self.lock:
+                self.jobs.pop(key, None)
+                self.active = None
+            raise
         return self.status(key)
 
-    def _run(self, key, data, params, context):
+    def _run(self, key, data, params, context, custom, climate_comparison):
+        update = {"state": "error", "message": "La corrida se interrumpió"}
         try:
             if data["action"] == "compare":
                 report = compare_searches(context, (params.seed,), params)
@@ -149,23 +219,24 @@ class JobService:
             else:
                 report = run_search(context, "genetic", params)
                 runs = [report]
-            reference = context.evaluate_candidate(context.template)
+            reference = None if custom else context.evaluate_candidate(context.template)
             elapsed = time.monotonic() - self.jobs[key]["started"]
-            view = make_view(report, data["scenario"], data["climate"], reference, "new",
-                             "Nueva ejecución · parámetros seleccionados", params.seed, elapsed)
-            view["requested_parameters"] = data
+            label = "Nueva ejecución · ronda personalizada" if custom else "Nueva ejecución · parámetros seleccionados"
+            view = make_view(report, "custom" if custom else data["scenario"], data["climate"], reference, "new",
+                             label, params.seed, elapsed, custom=custom)
+            view.update(job_id=key, requested_parameters=data)
+            if climate_comparison:
+                view["climate_comparison"] = climate_comparison
             no_solutions = not any(run["finalists"] for run in runs)
-            with self.lock:
-                self.jobs[key].update(state="no_solutions" if no_solutions else "completed", view=view,
-                    elapsed_seconds=elapsed,
-                    message="Corrida terminada sin diseños válidos" if no_solutions else "Corrida completada")
+            update = {"state": "no_solutions" if no_solutions else "completed", "view": view,
+                      "elapsed_seconds": elapsed,
+                      "message": "Corrida terminada sin diseños válidos" if no_solutions else "Corrida completada"}
         except Exception as exc:
             # El error queda separado de un resultado sin soluciones.
-            with self.lock:
-                self.jobs[key].update(state="error", error_type=type(exc).__name__,
-                                      message=f"No se pudo completar la corrida: {exc}")
+            update.update(error_type=type(exc).__name__, message=f"No se pudo completar la corrida: {exc}")
         finally:
             with self.lock:
+                self.jobs[key].update(update)
                 self.active = None
 
     def status(self, key):
@@ -173,7 +244,7 @@ class JobService:
             job = self.jobs.get(key)
             if job is None:
                 raise KeyError("Corrida no encontrada o expirada; descargue el JSON para conservarla")
-            return {**{k: v for k, v in job.items() if k not in ("view", "started")},
+            return {**{k: v for k, v in job.items() if k not in ("view", "started", "catalog")},
                     "elapsed_seconds": job.get("elapsed_seconds", time.monotonic() - job["started"])}
 
     def result(self, key):
@@ -185,14 +256,24 @@ class JobService:
             return self.jobs[key]["view"]
 
     def downloadable(self, view):
-        """Conserva el mismo objeto que recibió la pantalla para descargarlo por HTTP."""
+        """La descarga refleja esta vista; renueva enlaces desalojados de corridas retenidas."""
         with self.lock:
-            key = uuid.uuid4().hex
+            job_id = view.get("job_id")
+            key = self.job_download_handles.get(job_id)
+            if key in self.views:
+                return self.views[key]
             if len(self.views) >= 16:
-                self.views.pop(next(iter(self.views)))
-            view["download_url"] = f"/api/download/{key}"
-            self.views[key] = view
-        return view
+                expired = next(iter(self.views))
+                expired_view = self.views.pop(expired)
+                expired_job = expired_view.get("job_id")
+                if self.job_download_handles.get(expired_job) == expired:
+                    self.job_download_handles.pop(expired_job)
+            key = uuid.uuid4().hex
+            shared = {**view, "download_url": f"/api/download/{key}"}
+            self.views[key] = shared
+            if job_id:
+                self.job_download_handles[job_id] = key
+            return shared
 
     def download(self, key, query):
         with self.lock:
@@ -257,12 +338,15 @@ class Handler(BaseHTTPRequestHandler):
             path = urlsplit(self.path).path
             static_files = {"/": ("index.html", "text/html; charset=utf-8"),
                             "/app.js": ("app.js", "application/javascript; charset=utf-8"),
+                            "/editor.js": ("editor.js", "application/javascript; charset=utf-8"),
                             "/app.css": ("app.css", "text/css; charset=utf-8")}
             if path in static_files:
                 name, mime = static_files[path]
                 return self.send_bytes((STATIC / name).read_bytes(), mime)
             if path == "/api/options":
                 return self.json(available_options())
+            if path == "/api/catalog":
+                return self.json(custom_catalog())
             if path.startswith("/api/saved/"):
                 return self.json(self.server.service.downloadable(saved_view(path.rsplit("/", 1)[1])))
             if path.startswith("/api/download/"):
@@ -274,9 +358,7 @@ class Handler(BaseHTTPRequestHandler):
             if parts[:2] == ["api", "jobs"] and len(parts) in (3, 4):
                 if len(parts) == 4 and parts[3] == "result":
                     view = self.server.service.result(parts[2])
-                    if "download_url" not in view:
-                        self.server.service.downloadable(view)
-                    return self.json(view)
+                    return self.json(self.server.service.downloadable(view))
                 if len(parts) == 3:
                     return self.json(self.server.service.status(parts[2]))
             self.json({"error": "Recurso no encontrado"}, 404)
@@ -295,12 +377,18 @@ class Handler(BaseHTTPRequestHandler):
             if self.path != "/api/jobs":
                 return self.json({"error": "Recurso no encontrado"}, 404)
             length = int(self.headers.get("Content-Length", 0))
-            if not 0 < length <= 4096:
-                raise InputError("Solicitud vacía o demasiado grande")
+            if length > MAX_JOB_BODY:
+                return self.json({"error": "Solicitud demasiado grande; el máximo es 128 KiB"}, 413)
+            if length <= 0:
+                raise InputError("Solicitud vacía")
             if self.headers.get_content_type() != "application/json":
                 raise InputError("Envíe los parámetros como application/json")
             data = json.loads(self.rfile.read(length).decode("utf-8"))
             return self.json(self.server.service.start(data), 202)
+        except CustomInputError as exc:
+            self.json({"error": str(exc), "field": exc.field}, 400)
+        except RecursionError:
+            self.json({"error": "La solicitud JSON contiene demasiados niveles"}, 400)
         except (InputError, InvalidDesign, ValueError, UnicodeError) as exc:
             self.json({"error": str(exc)}, 409 if isinstance(exc, BusyError) else 400)
         except OSError as exc:
