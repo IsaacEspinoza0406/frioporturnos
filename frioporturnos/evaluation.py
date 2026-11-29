@@ -16,9 +16,18 @@ class InvalidDesign(ValueError):
     """Candidato que viola restricciones físicas del escenario."""
 
 
+def finite_number(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return isfinite(value)
+    except OverflowError:
+        # JSON and the Python API can accept integers too large for float arithmetic.
+        return False
+
+
 def positive(values, label, error=InputError, allow_zero=False):
-    if any(isinstance(v, bool) or not isinstance(v, (int, float)) or
-           not isfinite(v) or (v < 0 if allow_zero else v <= 0) for v in values):
+    if any(not finite_number(v) or (v < 0 if allow_zero else v <= 0) for v in values):
         raise error(f"{label}: se requieren números finitos " +
                     ("no negativos" if allow_zero else "positivos"))
 
@@ -54,9 +63,14 @@ def validate_round(round_: Round):
         positive([p.mass_kg, p.priority], f"Masa y prioridad de {p.id}")
         if p.stop_id not in stop_ids or p.window_start > p.window_end:
             raise InputError(f"Parada o ventana inválida de {p.id}")
-        if not all(isinstance(t, (int, float)) and not isinstance(t, bool) and isfinite(t)
-                   for t in (p.initial_c, p.min_c, p.max_c)) or p.min_c > p.max_c:
+        if not all(finite_number(t) for t in (p.initial_c, p.min_c, p.max_c)) or p.min_c > p.max_c:
             raise InputError(f"Temperaturas inválidas de {p.id}")
+    try:
+        valid_priority_total = finite_number(100 * sum(p.priority for p in round_.packages))
+    except OverflowError:
+        valid_priority_total = False
+    if not valid_priority_total:
+        raise InputError("La suma de prioridades es demasiado grande para calcular la completitud")
 
 
 def validate_geometry(candidate: Candidate, round_: Round) -> tuple[Size, Size]:
