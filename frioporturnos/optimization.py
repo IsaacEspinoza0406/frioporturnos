@@ -5,11 +5,11 @@ import json
 import random
 from collections import Counter
 from copy import deepcopy
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from statistics import fmean
 
 from .catalogs import find, load_catalog
-from .evaluation import InputError, InvalidDesign, positive, validate_round
+from .evaluation import InputError, InvalidDesign, finite_number, positive, validate_round
 from .search_space import SearchSpace, crossover, mutate
 from .thermal import ThermalSettings, evaluate_complete
 
@@ -38,15 +38,25 @@ class FitnessSettings:
 
     def validate(self):
         positive(list(asdict(self).values()), "Pesos y referencias de aptitud")
+        if not all(finite_number(value) for value in (
+                100 * self.completeness_weight, 1 / self.cost_reference_mxn, 1 / self.mass_reference_kg,
+                self.cost_weight / self.cost_reference_mxn, self.mass_weight / self.mass_reference_kg)):
+            raise InputError("Pesos o referencias fuera del rango numérico de aptitud")
 
     def score(self, result):
         """Solo válida para diseños aceptados por el evaluador completo."""
         self.validate()
         if not result["design_valid"]:
             raise InputError("Un diseño inválido no tiene aptitud comparable")
-        return (self.completeness_weight * result["thermal_weighted_completeness_pct"] / 100 -
-                self.cost_weight * result["accounting"]["cost_mxn"] / self.cost_reference_mxn -
-                self.mass_weight * result["loaded_mass_kg"] / self.mass_reference_kg)
+        try:
+            score = (self.completeness_weight * result["thermal_weighted_completeness_pct"] / 100 -
+                     self.cost_weight * result["accounting"]["cost_mxn"] / self.cost_reference_mxn -
+                     self.mass_weight * result["loaded_mass_kg"] / self.mass_reference_kg)
+        except OverflowError as exc:
+            raise InputError("La aptitud supera el rango numérico; revise los pesos y referencias") from exc
+        if not finite_number(score):
+            raise InputError("La aptitud supera el rango numérico; revise los pesos y referencias")
+        return score
 
 
 @dataclass(frozen=True)
@@ -159,6 +169,17 @@ def tournament(population, rng, size):
     return max((rng.choice(population) for _ in range(size)), key=lambda t: t.rank())
 
 
+def mean_fitness(scores):
+    if not scores:
+        return None
+    try:
+        return fmean(scores)
+    except OverflowError:
+        # La media de valores finitos es finita aunque su suma intermedia no lo sea.
+        scale = max(abs(score) for score in scores)
+        return fmean(score / scale for score in scores) * scale
+
+
 def run_search(context, method="genetic", parameters=None):
     parameters = parameters or SearchParameters()
     parameters.validate()
@@ -192,7 +213,9 @@ def run_search(context, method="genetic", parameters=None):
                     "cost_mxn": result["accounting"]["cost_mxn"] if result else None,
                     "loaded_mass_kg": result["loaded_mass_kg"] if result else None,
                     "thermal_completeness_pct": result["thermal_weighted_completeness_pct"] if result else None})
-        return trial
+        # Solo el archivo de finalistas necesita las series térmicas completas.
+        # Una entrada en la población no prolonga la vida de un diseño expulsado del archivo.
+        return replace(trial, result=None)
 
     population = []
     generation = 0
@@ -217,7 +240,7 @@ def run_search(context, method="genetic", parameters=None):
         history.append({"generation": generation, "kind": "generation" if method == "genetic" else "batch",
                         "population_count": len(population), "valid_count": len(scores),
                         "best_valid_fitness": max(scores) if scores else None,
-                        "mean_valid_fitness": fmean(scores) if scores else None,
+                        "mean_valid_fitness": mean_fitness(scores),
                         "evaluations_in_generation": len(log) - before, "evaluations_so_far": len(log),
                         "best_so_far": archive.items[0].fitness if archive.items else None,
                         "valid_evaluations_so_far": valid_count, "distinct_valid_so_far": len(seen_valid)})
@@ -240,8 +263,6 @@ def run_search(context, method="genetic", parameters=None):
 
 
 def compare_searches(context, seeds=(7, 19, 41), parameters=None):
-    from dataclasses import replace
-
     parameters = parameters or SearchParameters()
     if not seeds or len(set(seeds)) != len(seeds):
         raise InputError("Indique semillas distintas y no vacías")

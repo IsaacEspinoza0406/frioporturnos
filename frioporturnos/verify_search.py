@@ -3,6 +3,7 @@
 import argparse
 import json
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 from .evaluation import InputError, InvalidDesign
@@ -37,23 +38,89 @@ def verify_report(report, context):
             "note": "Reevaluaciones de auditoría separadas; no pertenecen al presupuesto ni alimentan la búsqueda."}
 
 
+def _json_shape(data):
+    return json.loads(json.dumps(data, allow_nan=False, default=lambda value: value.isoformat()))
+
+
+def _verify_recorded_search(report, request):
+    expected_methods = ["genetic", "random"] if request["action"] == "compare" else ["genetic"]
+    runs = report.get("runs", [report])
+    if [run["method"] for run in runs] != expected_methods:
+        raise InputError("Los métodos registrados no corresponden con la solicitud")
+    budget = request["budget"]
+    if len(runs) == 2 and (report["budget_per_method_per_seed"] != budget or
+                           report["seeds"] != [request["seed"]]):
+        raise InputError("Presupuesto o semilla de la comparación no corresponde con la solicitud")
+    for run in runs:
+        params = run["parameters"]
+        log = run["evaluation_log"]
+        if ((params["seed"], params["population_size"], params["budget"]) !=
+                (request["seed"], request["population"], budget) or
+                run["evaluations_performed"] != budget or len(log) != budget or
+                any(row["evaluation"] != i for i, row in enumerate(log, 1))):
+            raise InputError("El registro no coincide con las evaluaciones solicitadas")
+        valid = [row for row in log if row["valid"]]
+        if run["valid_evaluations"] != len(valid) or run["invalid_evaluations"] != budget - len(valid):
+            raise InputError("Conteos de evaluaciones válidas e inválidas inconsistentes")
+        best = {}
+        for row in sorted(valid, key=lambda item: (-item["fitness"], item["evaluation"])):
+            best.setdefault(row["design_id"], row)
+        expected = list(best.values())[:3]
+        finalists = run["finalists"]
+        if (len(finalists) != len(expected) or
+                run["distinct_valid_designs"] != len(best) or
+                run["missing_finalists"] != 3 - len(expected) or
+                any((f["rank"], f["design_id"], f["found_at_evaluation"], f["fitness"], f["genome"]) !=
+                    (rank, row["design_id"], row["evaluation"], row["fitness"], row["genome"])
+                    for rank, (f, row) in enumerate(zip(finalists, expected), 1))):
+            raise InputError("Los finalistas no corresponden con los mejores diseños del registro")
+    if len(runs) == 2:
+        size = min(request["population"], budget)
+        if ([row["genome"] for row in runs[0]["evaluation_log"][:size]] !=
+                [row["genome"] for row in runs[1]["evaluation_log"][:size]]):
+            raise InputError("Los métodos no comparten la población inicial")
+
+
+def verify_document(document):
+    """Audita informes CLI previos y descargas de rondas web personalizadas."""
+    if document.get("scenario_id") != "custom":
+        files = document["input_files"]
+        context = load_context(files["scenario"], files["climate"], files["catalog"])
+        return verify_report(document, context)
+
+    # La descarga no se usa como fuente de rutas ni para modificar catálogo/clima.
+    from .custom_scenarios import build_custom_context
+
+    request = document["requested_parameters"]
+    prepared = build_custom_context(request)
+    context = prepared.context
+    if (document["climate_id"] != request["climate"] or
+            document["inputs"] != _json_shape(prepared.provenance()) or
+            document["scenario"] != _json_shape(asdict(context.round))):
+        raise InputError("La ronda o sus insumos no reproducen la descarga")
+
+    report = document["report"]
+    if report["context_fingerprint"] != context.fingerprint:
+        raise InputError("La huella del informe no corresponde con la ronda descargada")
+    _verify_recorded_search(report, prepared.request)
+    return verify_report(report, context)
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description="Verificar exactamente los finalistas de un informe de Fase 3")
+    parser = argparse.ArgumentParser(description="Verificar finalistas de un informe CLI o de una ronda web")
     parser.add_argument("report")
     parser.add_argument("--export", required=True)
     args = parser.parse_args()
     try:
         report = json.loads(Path(args.report).read_text(encoding="utf-8"))
-        files = report["input_files"]
-        context = load_context(files["scenario"], files["climate"], files["catalog"])
-        result = verify_report(report, context)
+        result = verify_document(report)
         target = Path(args.export)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"Finalistas verificados: {result['verification_evaluations']}; fuera del presupuesto de búsqueda")
-    except (InputError, InvalidDesign, OSError, KeyError, TypeError, ValueError) as exc:
+    except (InputError, InvalidDesign, OSError, KeyError, TypeError, ValueError, AttributeError) as exc:
         print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
     return 0

@@ -1,0 +1,240 @@
+{
+  "schema_version": 1,
+  "description": "Opciones para la simulación académica; las fichas solo documentan propiedades de referencia. Los costos son supuestos y el catálogo no certifica prestaciones del contenedor.",
+  "materials": {
+    "ACADEMIC_FOAM_A": {
+      "label": "Espuma académica A",
+      "values": {
+        "conductivity": {
+          "value": 0.03,
+          "unit": "W/(m K)",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "density": {
+          "value": 30,
+          "unit": "kg/m3",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "cost": {
+          "value": 4000,
+          "unit": "MXN/m3",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "min_thickness": {
+          "value": 10,
+          "unit": "mm",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "max_thickness": {
+          "value": 150,
+          "unit": "mm",
+          "nature": "academic_assumption",
+          "source": null
+        }
+      }
+    },
+    "ACADEMIC_FOAM_B": {
+      "label": "Espuma académica B",
+      "values": {
+        "conductivity": {
+          "value": 0.04,
+          "unit": "W/(m K)",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "density": {
+          "value": 25,
+          "unit": "kg/m3",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "cost": {
+          "value": 3000,
+          "unit": "MXN/m3",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "min_thickness": {
+          "value": 10,
+          "unit": "mm",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "max_thickness": {
+          "value": 150,
+          "unit": "mm",
+          "nature": "academic_assumption",
+          "source": null
+        }
+      }
+    },
+    "MODELED_XPS": {
+      "label": "XPS · referencia DuPont",
+      "values": {
+        "conductivity": {
+          "value": 0.031,
+          "unit": "W/(m K)",
+          "nature": "sourced",
+          "source": "https://www.dupont.com/content/dam/dupont/amer/us/en/performance-building-solutions/public/documents/en/styrofoam-pipe-insulation-billet-43-d101096-enna.pdf",
+          "notes": "Tabla 2 de DuPont Styrofoam XPS Pipe Insulation Billet: conductividad a 24 °C de temperatura media; se usa como constante en la simulación."
+        },
+        "density": {
+          "value": 32.5,
+          "unit": "kg/m3",
+          "nature": "sourced",
+          "source": "https://www.dupont.com/content/dam/dupont/amer/us/en/performance-building-solutions/public/documents/en/styrofoam-pipe-insulation-billet-43-d101096-enna.pdf",
+          "notes": "Tabla 1 para XPS Pipe Insulation Billet, ensayo ASTM D1622."
+        },
+        "cost": {
+          "value": 3600,
+          "unit": "MXN/m3",
+          "nature": "academic_assumption",
+          "source": null,
+          "notes": "Costo de simulación, no precio de mercado."
+        },
+        "min_thickness": {
+          "value": 20,
+          "unit": "mm",
+          "nature": "academic_assumption",
+          "source": null,
+          "notes": "Espesor inferior del modelo, no una presentación comercial."
+        },
+        "max_thickness": {
+          "value": 100,
+          "unit": "mm",
+          "nature": "academic_assumption",
+          "source": null,
+          "notes": "Espesor superior del modelo, no una presentación comercial."
+        }
+      }
+    },
+    "MODELED_PIR": {
+      "label": "PIR · referencia Kingspan",
+      "values": {
+        "conductivity": {
+          "value": 0.022,
+          "unit": "W/(m K)",
+          "nature": "sourced",
+          "source": "https://www.insulation.kingspan.com/gb/en/products/insulation-boards/roof-insulation-boards/thermaroof-tr26",
+          "notes": "Valor de conductividad declarado en la página de Thermaroof TR26; no representa la conductancia del contenedor completo."
+        },
+        "density": {
+          "value": 32,
+          "unit": "kg/m3",
+          "nature": "academic_assumption",
+          "source": null,
+          "notes": "Densidad de simulación; no se atribuye a la ficha enlazada ni al panel completo."
+        },
+        "cost": {
+          "value": 5800,
+          "unit": "MXN/m3",
+          "nature": "academic_assumption",
+          "source": null,
+          "notes": "Costo de simulación, no precio de mercado."
+        },
+        "min_thickness": {
+          "value": 30,
+          "unit": "mm",
+          "nature": "academic_assumption",
+          "source": null,
+          "notes": "Espesor inferior del modelo, no una presentación comercial."
+        },
+        "max_thickness": {
+          "value": 150,
+          "unit": "mm",
+          "nature": "academic_assumption",
+          "source": null,
+          "notes": "Espesor superior del modelo, no una presentación comercial."
+        }
+      }
+    }
+  },
+  "refrigerants": {
+    "ACADEMIC_PCM_M18": {
+      "label": "PCM académico con referencia de enfriamiento -18 °C",
+      "values": {
+        "density": {
+          "value": 1000,
+          "unit": "kg/m3",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "cost": {
+          "value": 50,
+          "unit": "MXN/kg",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "capacity": {
+          "value": 180000,
+          "unit": "J/kg",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "setpoint": {
+          "value": -18,
+          "unit": "degC",
+          "nature": "academic_assumption",
+          "source": null
+        }
+      }
+    },
+    "MODELED_PCM_SP21": {
+      "label": "PCM de baja temperatura · referencia SP-21",
+      "values": {
+        "density": {
+          "value": 1100,
+          "unit": "kg/m3",
+          "nature": "sourced",
+          "source": "https://www.rubitherm.eu/media/products/datasheets/Techdata_-SP-21_DE_03092026.PDF",
+          "notes": "Densidad típica del sólido a −25 °C, aproximadamente 1.1 kg/L, convertida a kg/m³. No incluye el envase."
+        },
+        "cost": {
+          "value": 75,
+          "unit": "MXN/kg",
+          "nature": "academic_assumption",
+          "source": null,
+          "notes": "Costo de simulación, no precio de mercado."
+        },
+        "capacity": {
+          "value": 240000,
+          "unit": "J/kg",
+          "nature": "academic_assumption",
+          "source": "https://www.rubitherm.eu/media/products/datasheets/Techdata_-SP-21_DE_03092026.PDF",
+          "notes": "Capacidad efectiva asumida, inferior a los 285 kJ/kg de calor sensible y latente reportados de −30 a −15 °C; el modelo no simula esa curva."
+        },
+        "setpoint": {
+          "value": -20,
+          "unit": "degC",
+          "nature": "academic_assumption",
+          "source": "https://www.rubitherm.eu/media/products/datasheets/Techdata_-SP-21_DE_03092026.PDF",
+          "notes": "Consigna constante asumida: punto medio del intervalo de fusión de −21 a −19 °C de la referencia; no es una consigna de ficha."
+        }
+      }
+    }
+  },
+  "components": {
+    "ACADEMIC_SHELL": {
+      "label": "Herrajes y estructura de masa fija, sin aislamiento ni refrigerante",
+      "values": {
+        "mass": {
+          "value": 12,
+          "unit": "kg",
+          "nature": "academic_assumption",
+          "source": null
+        },
+        "cost": {
+          "value": 1500,
+          "unit": "MXN",
+          "nature": "academic_assumption",
+          "source": null
+        }
+      }
+    }
+  },
+  "catalog_version": "frioporturnos-web-v1"
+}

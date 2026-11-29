@@ -7,15 +7,45 @@ const hour = t => t.slice(11,19);
 const stamp = t => Date.parse(t.endsWith('Z') ? t : t+'Z'); // eje de horas locales, independiente de zona del navegador
 const palette=['#5ebcca','#edae60','#9a9bdd','#81bf89','#dd8d9c','#c4a568'];
 let options, view, run, runs=[], design, selection='0', busy=false, jobId=null;
+let panel='editor', jobOrigin='preset', customReady=false, climateStudy=null;
 
 async function api(path, body) {
   const response=await fetch(path, body===undefined ? {} : {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const result=await response.json();
-  if(!response.ok) throw new Error(result.error || `Error HTTP ${response.status}`);
+  if(!response.ok){
+    const problem=new Error(result.error || `Error HTTP ${response.status}`);
+    problem.field=result.field;
+    throw problem;
+  }
   return result;
 }
 function error(message){$('error').textContent=message;$('error').hidden=!message;}
-function setBusy(value){busy=value;$('controls').disabled=value;document.querySelectorAll('#saved-buttons button').forEach(b=>b.disabled=value);}
+function setBusy(value){
+ busy=value;$('controls').disabled=value;$('custom-controls').disabled=value||!customReady;$('repeat-controls').disabled=value;
+ document.querySelectorAll('#saved-buttons button').forEach(b=>b.disabled=value);
+ $('show-base-climate').disabled=value;$('show-repeat-climate').disabled=value;
+}
+function setPanel(name, focus=false){
+ panel=name;
+ for(const key of ['editor','results','catalog']){
+  $(key+'-panel').hidden=key!==name;
+  $('nav-'+key).setAttribute('aria-pressed',String(key===name));
+ }
+ if(focus){
+  const title=$(name==='results'?'view-title':name+'-title');
+  title.tabIndex=-1;
+  title.focus();
+ }
+}
+function jobStatus(message, origin=jobOrigin){
+ $('job-status').textContent=message;
+ if(origin==='custom') $('editor-status').textContent=message;
+}
+function repeatError(message){
+ $('repeat-error').textContent=message||'';
+ $('repeat-error').hidden=!message;
+}
+
 function table(headers,rows){return `<table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;}
 function setOptions(id, entries, value){$(id).replaceChildren(...entries.map(([key,label])=>new Option(label,key)));if(value!==undefined)$(id).value=String(value);}
 function inputContext(){
@@ -27,42 +57,126 @@ function scenarioChanged(){
  const cs=options.climates.filter(c=>s.climates.includes(c.id));
  setOptions('climate',cs.map(c=>[c.id,c.label]),cs.some(c=>c.id===previous)?previous:cs[0].id);inputContext();
 }
-async function openSaved(id){
- if(busy)return;error('');setBusy(true);$('job-status').textContent='Abriendo resultado guardado…';
- try{const data=await api('/api/saved/'+id);showView(data);$('scenario').value=data.scenario_id;scenarioChanged();$('climate').value=data.climate_id;inputContext();
+async function openSaved(id, navigate=true){
+ if(busy)return;
+ error('');setBusy(true);jobStatus('Abriendo resultado guardado…','preset');
+ try{
+   const data=await api('/api/saved/'+id);
+   showView(data);
+   $('scenario').value=data.scenario_id;scenarioChanged();$('climate').value=data.climate_id;inputContext();
    $('seed').value=data.default_seed;$('population').value=run.parameters.population_size;$('budget').value=run.parameters.budget;
-   $('job-status').textContent='Resultado guardado abierto. Ejecutar iniciará una búsqueda nueva con los campos seleccionados.';
+   jobStatus('Resultado guardado abierto. Ejecutar iniciará una búsqueda nueva con los campos seleccionados.','preset');
+   if(navigate) setPanel('results',true);
  }catch(e){error(e.message);}finally{setBusy(false);}
 }
-async function execute(action){
- if(busy||!$('run-form').reportValidity())return;error('');setBusy(true);
- $('job-status').textContent='Iniciando una nueva ejecución…';
+function execute(action){
+ if(busy||!$('run-form').reportValidity())return;
+ return startJob({scenario:$('scenario').value,climate:$('climate').value,seed:Number($('seed').value),
+   population:Number($('population').value),budget:Number($('budget').value),action},'preset');
+}
+function jobError(problem, status){
+ error(problem.message);
+ if(jobOrigin==='custom') roundEditor.note(problem.message,problem.field);
+ if(jobOrigin==='climate') repeatError(problem.message);
+ jobStatus(status);
+ setBusy(false);
+}
+async function startJob(request, origin){
+ if(busy)return;
+ jobOrigin=origin;
+ error('');repeatError('');setBusy(true);
+ jobStatus(origin==='climate'?'Iniciando una repetición con el nuevo clima…':'Iniciando una nueva ejecución…');
  try{
-   const request={scenario:$('scenario').value,climate:$('climate').value,seed:Number($('seed').value),population:Number($('population').value),budget:Number($('budget').value),action};
    const job=await api('/api/jobs',request);jobId=job.id;poll();
- }catch(e){error(e.message);$('job-status').textContent='No se inició la corrida. Corrige los parámetros y vuelve a intentar.';setBusy(false);}
+ }catch(e){
+   setBusy(false);
+   jobError(e,'No se inició la corrida. Revisa los datos e inténtalo de nuevo.');
+ }
 }
 async function poll(){
  try{
    const job=await api('/api/jobs/'+jobId);
-   $('job-status').textContent=`${job.message} · ${num(job.elapsed_seconds,1)} s. El resultado anterior permanece disponible mientras termina.`;
+   jobStatus(`${job.message} · ${num(job.elapsed_seconds,1)} s. El resultado anterior permanece disponible mientras termina.`);
    if(job.state==='running'){setTimeout(poll,350);return;}
    if(job.state==='error')throw new Error(job.message);
-   const data=await api('/api/jobs/'+jobId+'/result');showView(data);
-   $('job-status').textContent=`${job.message} · ${num(job.elapsed_seconds,2)} s · resultado NUEVO. Descarga el JSON para conservarlo.`;
+   const data=await api('/api/jobs/'+jobId+'/result');
+   showView(data);
+   jobStatus(`${job.message} · ${num(job.elapsed_seconds,2)} s · resultado NUEVO. Descarga el JSON para conservarlo.`);
+   setPanel('results',panel!=='results');
    setBusy(false);
- }catch(e){error(e.message);$('job-status').textContent='Error de ejecución o de conexión. El resultado anterior no fue reemplazado.';setBusy(false);}
+ }catch(e){
+   setBusy(false);
+   jobError(e,'Error de ejecución o de conexión. El resultado anterior no fue reemplazado.');
+ }
 }
-function showView(data){
+function climateRows(report){
+ return (report.runs||[report]).map(r=>{
+   const f=r.finalists[0],v=f?.evaluation;
+   return {method:r.method,seed:r.parameters.seed,evaluations:r.evaluations_performed,valid_evaluations:r.valid_evaluations,
+     best_fitness:f?.fitness,best_cost_mxn:v?.accounting.cost_mxn,best_mass_kg:v?.loaded_mass_kg,
+     best_completeness_pct:v?.thermal_weighted_completeness_pct,best_completed_count:v?.completed_count};
+ });
+}
+function repeatDateLimits(){
+ const profile=options?.custom_climates?.find(c=>c.id===$('repeat-climate').value);
+ if(!profile)return;
+ $('repeat-date').min=profile.period_start.slice(0,10);
+ $('repeat-date').max=profile.period_end.slice(0,10);
+}
+function renderClimateStudy(data, pair){
+ const isCustom=data.scenario_id==='custom'&&!!data.job_id;
+ $('climate-study').hidden=!isCustom;
+ $('climate-pair').hidden=true;
+ climateStudy=null;
+ if(!isCustom) return;
+ setOptions('repeat-climate',(options.custom_climates||[]).map(c=>[c.id,c.locality||c.label]),data.climate_id);
+ repeatDateLimits();
+ const date=$('repeat-date');
+ const currentDay=data.scenario.departure.slice(0,10), nextDay=new Date(currentDay+'T00:00:00Z');
+ nextDay.setUTCDate(nextDay.getUTCDate()+1);
+ const next=nextDay.toISOString().slice(0,10);
+ date.value=next>date.max?currentDay:next;
+ repeatError('');
+ const comparison=data.climate_comparison;
+ climateStudy=pair||(comparison?{
+   base:comparison.base,baseId:comparison.base_job_id,repeatId:data.job_id,
+   repeated:{...data.scenario,runs:climateRows(data.report)},
+ }:null);
+ if(!climateStudy)return;
+ const {base,repeated,baseId,repeatId}=climateStudy;
+ $('climate-pair').hidden=false;
+ const label=s=>`${s.locality} · ${s.departure.replace('T',' ')}`;
+ $('climate-pair-context').textContent='Base: '+label(base)+'. Repetida: '+label(repeated)+'.';
+ const metric=(n,d=2,unit='')=>n==null?'—':num(n,d)+unit;
+ $('climate-pair-table').innerHTML=table(['Corrida','Método','Semilla','Válidas / evaluadas','Aptitud','Costo (MXN)','Masa (kg)','Completitud','Pedidos entregables'],
+   [['Base',base.runs],['Repetida',repeated.runs]].flatMap(([name,values])=>values.map(row=>[
+     name,row.method==='genetic'?'AG':'Aleatoria',esc(row.seed),`${row.valid_evaluations} / ${row.evaluations}`,
+     metric(row.best_fitness,6),metric(row.best_cost_mxn),metric(row.best_mass_kg),
+     metric(row.best_completeness_pct,2,' %'),metric(row.best_completed_count,0),
+   ])));
+ $('show-base-climate').setAttribute('aria-pressed',String(data.job_id===baseId));
+ $('show-repeat-climate').setAttribute('aria-pressed',String(data.job_id===repeatId));
+}
+async function selectClimateResult(which){
+ if(busy||!climateStudy)return;
+ const pair=climateStudy;
+ const selected=which==='base'?pair.baseId:pair.repeatId;
+ if(!selected||view.job_id===selected)return;
+ repeatError('');setBusy(true);
+ try{showView(await api('/api/jobs/'+encodeURIComponent(selected)+'/result'),pair);}
+ catch(e){repeatError(e.message);}
+ finally{setBusy(false);}
+}
+function showView(data,pair=null){
  view=data;runs=data.report.runs||[data.report];
  let index=runs.findIndex(r=>r.method===data.default_method&&r.parameters.seed===data.default_seed);if(index<0)index=0;
  $('origin').textContent=data.origin==='saved'?'RESULTADO GUARDADO · NO ES UNA CORRIDA NUEVA':'NUEVA EJECUCIÓN · PARÁMETROS SELECCIONADOS';
  $('view-title').textContent=data.label;
  const meta=runs[0].climate_profile,s=data.scenario;
- $('view-context').textContent=`${s.locality} · ${s.departure.replace('T',' ')}–${hour(s.end)} · ${meta.nature==='synthetic'?'Clima SINTÉTICO':'Clima histórico ERA5'} · ${meta.source}. Modelo y costos académicos.${data.elapsed_seconds!=null?' Duración: '+num(data.elapsed_seconds,2)+' s.':''}`;
+ $('view-context').textContent=`${s.locality} · ${s.departure.replace('T',' ')} → ${s.end.replace('T',' ')} · ${meta.nature==='synthetic'?'Clima SINTÉTICO':'Clima histórico ERA5'} · ${meta.source}. Modelo y costos académicos.${data.elapsed_seconds!=null?' Duración: '+num(data.elapsed_seconds,2)+' s.':''}`;
  $('download').setAttribute('aria-disabled','false');
  setOptions('run-selector',runs.map((r,i)=>[i,`${r.method==='genetic'?'AG':'Aleatoria'} · semilla ${r.parameters.seed} · ${r.evaluations_performed} evaluaciones`]),index);
- renderComparison();selectRun();updateDownload();
+ renderComparison();selectRun();renderClimateStudy(data,pair);updateDownload();
 }
 function renderComparison(){
  const comparison=!!view.report.runs;$('comparison-section').hidden=!comparison;$('common-history-section').hidden=!comparison;
@@ -85,6 +199,8 @@ function selectRun(){
  $('no-solutions').hidden=run.finalists.length>0;$('no-solutions').textContent='La búsqueda terminó sin diseños válidos. Es un resultado de la corrida, no un error. '+run.message;
  const entries=run.finalists.map((f,i)=>[i,`Finalista ${f.rank} · válido`]);if(view.reference)entries.push(['reference','Diseño inicial · '+(view.reference.design_valid?'válido':'inválido')]);
  setOptions('design-selector',entries,run.finalists.length?0:'reference');$('detail-section').hidden=!entries.length;
+ if(!entries.length){setOptions('package-selector',[]);setOptions('layer-selector',[]);selection='';}
+
  renderReference();renderHistory();renderCommonHistory();if(entries.length)selectDesign();
 }
 function renderReference(){
@@ -137,13 +253,42 @@ function renderLayout(){
  $('placements').innerHTML=table(['Pedido','C','Origen X, Y, Z (cm)','Dimensiones orientadas L, W, H (cm)'],e.loaded.map(p=>[esc(p.id),esc(p.compartment),p.origin_cm.map(v=>num(v,3)).join(', '),p.size_cm.map(v=>num(v,3)).join(', ')]));
  updateDownload();
 }
+/* Para series largas conservamos extremos por tramo y cortes de la curva; el JSON nunca se reduce. */
+function plotSamples(values){
+ if(values.length<=1200)return values;
+ const result=[],stride=Math.ceil(values.length/400);
+ let block=[];
+ function flush(){
+  if(!block.length)return;
+  let min=0,max=0;
+  for(let i=1;i<block.length;i++){
+   if(block[i].y<block[min].y) min=i;
+   if(block[i].y>block[max].y) max=i;
+  }
+  for(const i of [...new Set([0,min,max,block.length-1])].sort((a,b)=>a-b))result.push(block[i]);
+  block=[];
+ }
+ for(const p of values){
+  if(!Number.isFinite(p.y)){flush();if(result.length&&Number.isFinite(result.at(-1).y))result.push(p);continue;}
+  block.push(p);
+  if(block.length===stride)flush();
+ }
+ flush();
+ return result;
+}
 /* Gráficas SVG locales; null rompe las líneas y no se interpreta como cero. */
 function chart(target,curves,{xLabel='Evaluaciones',yLabel='Aptitud',timeAxis=false,horizontal=[],vertical=[],points=[]}={}){
  const svg=svgRoot(target,'0 0 860 300',`${yLabel} por ${xLabel}`),pad={l:68,r:25,t:25,b:52},width=767,height=223;
- const values=curves.flatMap(c=>c.values.filter(p=>p.y!=null&&Number.isFinite(p.y)));
- const xs=values.map(p=>p.x).concat(vertical.map(v=>v.x)),ys=values.map(p=>p.y).concat(horizontal.map(v=>v.y));
- if(!xs.length||!ys.length){svg.append(svgNode('text',{x:100,y:120,class:'chart-title'},'Sin valores válidos para graficar'));return;}
- let xmin=Math.min(...xs),xmax=Math.max(...xs),ymin=Math.min(...ys),ymax=Math.max(...ys);if(xmin===xmax)xmax=xmin+1;
+ let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
+ function include(x,y){
+   if(Number.isFinite(x)){xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);}
+   if(Number.isFinite(y)){ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);}
+ }
+ for(const curve of curves) for(const p of curve.values) if(Number.isFinite(p.y)) include(p.x,p.y);
+ for(const event of vertical) include(event.x,null);
+ for(const limit of horizontal) include(null,limit.y);
+ if(!Number.isFinite(xmin)||!Number.isFinite(ymin)){svg.append(svgNode('text',{x:100,y:120,class:'chart-title'},'Sin valores válidos para graficar'));return;}
+ if(xmin===xmax)xmax=xmin+1;
  const margin=Math.max(.01,(ymax-ymin)*.14);ymin-=margin;ymax+=margin;
  const X=x=>pad.l+(x-xmin)/(xmax-xmin)*width,Y=y=>pad.t+height-(y-ymin)/(ymax-ymin)*height;
  for(let i=0;i<=4;i++){const y=ymin+(ymax-ymin)*i/4,x=xmin+(xmax-xmin)*i/4;
@@ -156,8 +301,9 @@ function chart(target,curves,{xLabel='Evaluaciones',yLabel='Aptitud',timeAxis=fa
  for(const v of vertical){svg.append(svgNode('line',{x1:X(v.x),x2:X(v.x),y1:pad.t,y2:pad.t+height,stroke:v.color,'stroke-width':1.5,'stroke-dasharray':'3 3'}));
    const title=svgNode('title',{},v.label);svg.lastChild.append(title);}
  for(const c of curves){let segment=[];const flush=()=>{if(segment.length){const poly=svgNode('polyline',{points:segment.join(' '),fill:'none',stroke:c.color,'stroke-width':2.4});poly.append(svgNode('title',{},c.label));svg.append(poly);segment=[];}};
-  for(const p of c.values){if(p.y==null){flush();continue;}segment.push(`${X(p.x)},${Y(p.y)}`);}flush();
-  for(const p of c.values.filter(p=>p.y!=null)){const dot=svgNode('circle',{cx:X(p.x),cy:Y(p.y),r:c.values.length>60?1:2.8,fill:c.color});dot.append(svgNode('title',{},`${c.label}: ${num(p.y,4)} · ${timeAxis?new Date(p.x).toISOString().slice(11,19):p.x}`));svg.append(dot);}
+  const plotted=plotSamples(c.values);
+  for(const p of plotted){if(!Number.isFinite(p.y)){flush();continue;}segment.push(`${X(p.x)},${Y(p.y)}`);}flush();
+  for(const p of plotted.filter(p=>Number.isFinite(p.y))){const dot=svgNode('circle',{cx:X(p.x),cy:Y(p.y),r:c.values.length>60?1:2.8,fill:c.color});dot.append(svgNode('title',{},`${c.label}: ${num(p.y,4)} · ${timeAxis?new Date(p.x).toISOString().slice(11,19):p.x}`));svg.append(dot);}
  }
  for(const p of points){const x=X(p.x),y=Y(p.y);svg.append(svgNode('path',{d:`M ${x-5} ${y-5} L ${x+5} ${y+5} M ${x+5} ${y-5} L ${x-5} ${y+5}`,stroke:'#bf3737','stroke-width':2}));}
  svg.append(svgNode('text',{x:20,y:15,class:'chart-title'},yLabel));svg.append(svgNode('text',{x:pad.l+width/2,y:290,'text-anchor':'middle',class:'chart-text'},xLabel));
@@ -191,12 +337,33 @@ function updateDownload(){
  $('download').download=`frioporturnos-${view.origin==='saved'?'guardado':'nuevo'}-${view.scenario_id}.json`;
 }
 async function init(){try{
+ for(const key of ['editor','results','catalog']) $('nav-'+key).addEventListener('click',()=>setPanel(key,true));
+ $('view-catalog').addEventListener('click',()=>setPanel('catalog',true));
+ $('repeat-climate').addEventListener('change',repeatDateLimits);
+ $('repeat-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  if(!view?.job_id||!$('repeat-form').reportValidity())return;
+  startJob({repeat_of:view.job_id,climate:$('repeat-climate').value,date:$('repeat-date').value},'climate');
+ });
+ $('show-base-climate').addEventListener('click',()=>selectClimateResult('base'));
+ $('show-repeat-climate').addEventListener('click',()=>selectClimateResult('repeat'));
  options=await api('/api/options');setOptions('scenario',options.scenarios.map(s=>[s.id,s.label]),'demo');scenarioChanged();
  for(const saved of options.saved){const b=document.createElement('button');b.type='button';b.textContent=saved.label;b.addEventListener('click',()=>openSaved(saved.id));$('saved-buttons').append(b);}
  $('scenario').addEventListener('change',scenarioChanged);$('climate').addEventListener('change',inputContext);
  $('run-form').addEventListener('submit',e=>{e.preventDefault();execute('genetic');});$('compare-button').addEventListener('click',()=>execute('compare'));
  $('run-selector').addEventListener('change',selectRun);$('design-selector').addEventListener('change',selectDesign);
  $('layer-selector').addEventListener('change',renderLayout);$('package-selector').addEventListener('change',renderThermal);
- await openSaved('initial');
- }catch(e){error(e.message);}}
+ try{
+  roundEditor.init(options,await api('/api/catalog'),request=>startJob(request,'custom'));
+  customReady=true;
+ }catch(e){
+  $('editor-status').textContent='No se pudo cargar el editor ni su catálogo. Las demostraciones siguen disponibles.';
+  $('catalog-content').textContent=e.message;
+ }
+ await openSaved('initial',false);
+ }catch(e){
+  error(e.message);
+  $('editor-status').textContent='No se pudo conectar al servidor local.';
+ }}
+
 init();

@@ -1,9 +1,10 @@
 """Nueve genes reales físicos, tres materiales y una clave por pedido."""
 
 from dataclasses import dataclass, replace
+from math import nextafter
 
 from .catalogs import value_of
-from .evaluation import InputError, positive, validate_round
+from .evaluation import InputError, finite_number, positive, validate_round
 from .models import Coolant, Size
 
 REAL_NAMES = ("length_cm", "width_cm", "height_cm", "divider_fraction", "body_mm",
@@ -55,9 +56,16 @@ class SearchSpace:
         values = [max(lo, min(hi, x)) for x, (lo, hi) in zip(genome.reals, self.bounds(genome.materials))]
         total = values[7] + values[8]
         if total > self.coolant_max:
-            values[7] = values[7] / total * self.coolant_max
-            # Resta para asegurar que el redondeo no exceda el límite compartido.
+            if finite_number(total):
+                values[7] = values[7] / total * self.coolant_max
+            else:
+                scaled = [mass / self.coolant_max for mass in values[7:9]]
+                values[7] = scaled[0] / sum(scaled) * self.coolant_max
             values[8] = self.coolant_max - values[7]
+            # La resta redondeada puede hacer que la suma vuelva a superar el límite
+            # por una ULP. Solo se corrige ese caso para mantener repair idempotente.
+            if values[7] + values[8] > self.coolant_max:
+                values[8] = nextafter(values[8], 0.0)
         return Genome(tuple(values), tuple(genome.materials))
 
     def sample(self, rng):
