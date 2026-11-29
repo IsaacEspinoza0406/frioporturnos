@@ -5,10 +5,16 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>FríoPorTurnos · Laboratorio de reparto</title>
   <link rel="stylesheet" href="/app.css">
+  <script src="/editor.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">❄</span><div><h1>FríoPorTurnos</h1><p>Laboratorio de reparto refrigerado</p></div></div><span class="pill">LOCAL · SIN INTERNET</span></header>
+<nav class="bench-nav" aria-label="Espacios de trabajo">
+  <button id="nav-editor" type="button" aria-controls="editor-panel" aria-pressed="true">Configurar ronda</button>
+  <button id="nav-results" type="button" aria-controls="results-panel" aria-pressed="false">Resultados</button>
+  <button id="nav-catalog" type="button" aria-controls="catalog-panel" aria-pressed="false">Catálogo</button>
+</nav>
 <main>
   <aside>
     <section class="card"><p class="eyebrow">EXPOSICIÓN</p><h2>Demostraciones listas</h2><p>Abre resultados guardados y comprobados, sin esperar una búsqueda.</p>
@@ -30,8 +36,93 @@
     </section>
     <p class="footnote">Modelo térmico y costos académicos. Los materiales son supuestos de simulación. La validez se refiere al modelo, no a una certificación física.</p>
   </aside>
-  <div class="workspace">
+  <section class="workspace" id="editor-panel" aria-labelledby="editor-title">
+    <header class="editor-hero">
+      <div><p class="eyebrow">MESA DE OPERACIONES / CADENA DE FRÍO</p><h2 id="editor-title" tabindex="-1">Configurar ronda</h2><p>Captura una salida de reparto y sus pedidos. El algoritmo prueba diseños de contenedor; no cambia la ruta ni sus horarios.</p></div>
+      <div class="editor-hero-tag"><span>HISTÓRICO ERA5</span><strong>2025</strong><span>HORA LOCAL DE CHIAPAS</span></div>
+    </header>
+    <form id="custom-form" novalidate>
+      <fieldset id="custom-controls" disabled><legend class="sr-only">Datos para la corrida personalizada</legend>
+        <section class="card editor-step" aria-labelledby="route-title">
+          <div class="step-head"><span class="step-number" aria-hidden="true">01</span><div><h3 id="route-title">Clima y ruta</h3><p>Fechas completas: la ronda puede cruzar medianoche si el histórico tiene cobertura.</p></div></div>
+          <div class="editor-grid">
+            <label>Localidad del histórico<select id="round-climate" data-path="climate" required aria-describedby="round-coverage"></select></label>
+            <label>Fecha y hora de salida<input id="round-departure" type="datetime-local" step="1" data-path="round.departure" required></label>
+            <label>Fecha y hora de fin<input id="round-end" type="datetime-local" step="1" data-path="round.end" required></label>
+          </div>
+          <p class="editor-readout" id="round-coverage"></p>
+          <div class="editor-subhead"><h4>Secuencia de paradas <span class="record-count" id="stop-count"></span></h4><button id="add-stop" type="button">+ Agregar parada</button></div>
+          <div id="stop-rows" class="record-list"></div>
+        </section>
+        <section class="card editor-step" aria-labelledby="packages-title">
+          <div class="step-head"><span class="step-number" aria-hidden="true">02</span><div><h3 id="packages-title">Pedidos y ventanas</h3><p>La prioridad pondera las entregas. La ventana y los límites en °C son restricciones de cada pedido.</p></div></div>
+          <div class="editor-subhead"><h4>Manifiesto de carga <span class="record-count" id="package-count"></span></h4><button id="add-package" type="button">+ Agregar pedido</button></div>
+          <div class="copy-tools"><label for="copy-count">Copias por duplicación</label><input id="copy-count" type="number" min="1" step="1" value="1" aria-describedby="copy-note"><span id="copy-note">Cada copia recibe un identificador propio y se puede editar.</span></div>
+          <div id="package-rows" class="record-list"></div>
+        </section>
+        <section class="card editor-step" aria-labelledby="capacity-title">
+          <div class="step-head"><span class="step-number" aria-hidden="true">03</span><div><h3 id="capacity-title">Capacidad del vehículo</h3><p>La masa máxima incluye el contenedor, el refrigerante y los pedidos cargados.</p></div></div>
+          <div class="editor-grid">
+            <label>Largo disponible (cm)<input id="vehicle-length" type="number" data-path="round.vehicle.space.length" min="120" step="any" value="200" required></label>
+            <label>Ancho disponible (cm)<input id="vehicle-width" type="number" data-path="round.vehicle.space.width" min="80" step="any" value="120" required></label>
+            <label>Alto disponible (cm)<input id="vehicle-height" type="number" data-path="round.vehicle.space.height" min="90" step="any" value="140" required></label>
+            <label>Masa máxima total (kg)<input id="vehicle-mass" type="number" data-path="round.vehicle.max_loaded_mass_kg" min="0.01" step="any" value="110" required></label>
+            <label>Refrigerante disponible (kg)<input id="vehicle-coolant" type="number" data-path="round.vehicle.coolant_available_kg" min="0" step="any" value="10" required></label>
+            <label>Tipo de refrigerante<select id="round-refrigerant" data-path="refrigerant" required></select></label>
+          </div>
+          <p class="muted">El tipo se mantiene fijo en la ronda; la búsqueda decide cuánto colocar en cada compartimento. <button class="inline-button" id="view-catalog" type="button">Consultar fichas del catálogo</button></p>
+        </section>
+        <section class="card editor-step" aria-labelledby="optimization-title">
+          <div class="step-head"><span class="step-number" aria-hidden="true">04</span><div><h3 id="optimization-title">Criterios de búsqueda</h3><p>Los pesos y referencias son iguales para los dos métodos de una comparación.</p></div></div>
+          <div class="editor-grid">
+            <label>Peso de completitud<input id="weight-completeness" type="number" data-path="fitness.completeness_weight" min="0.000001" step="any" value="1" required></label>
+            <label>Peso de costo<input id="weight-cost" type="number" data-path="fitness.cost_weight" min="0.000001" step="any" value="0.3" required></label>
+            <label>Peso de masa<input id="weight-mass" type="number" data-path="fitness.mass_weight" min="0.000001" step="any" value="0.2" required></label>
+          </div>
+          <details class="advanced-controls" id="optimization-advanced">
+            <summary>Referencias y parámetros avanzados</summary>
+            <div class="editor-grid">
+              <label>Referencia de costo (MXN)<input id="reference-cost" type="number" data-path="fitness.cost_reference_mxn" min="0.000001" step="any" value="10000" required></label>
+              <label>Referencia de masa (kg)<input id="reference-mass" type="number" data-path="fitness.mass_reference_kg" min="0.000001" step="any" value="110" required></label>
+              <label>Semilla de búsqueda<input id="custom-seed" type="number" data-path="seed" min="0" max="4294967295" step="1" value="41" required></label>
+              <label>Población del AG<input id="custom-population" type="number" data-path="population" min="2" max="100" step="1" value="20" required></label>
+              <label>Evaluaciones por método<input id="custom-budget" type="number" data-path="budget" min="1" max="2000" step="1" value="120" required></label>
+            </div>
+          </details>
+        </section>
+        <div class="editor-submit">
+          <button id="custom-run" class="primary" type="submit" value="genetic">Ejecutar algoritmo genético</button>
+          <button id="custom-compare" type="submit" value="compare">Comparar con búsqueda aleatoria</button>
+        </div>
+      </fieldset>
+      <p id="editor-error" class="editor-error" role="alert" tabindex="-1" hidden></p>
+      <p id="editor-status" class="editor-readout" role="status" aria-live="polite">Cargando datos locales…</p>
+    </form>
+  </section>
+  <section class="workspace" id="catalog-panel" aria-labelledby="catalog-title" hidden>
+    <header class="editor-hero">
+      <div><p class="eyebrow">PROPIEDADES DEL MODELO / SOLO CONSULTA</p><h2 id="catalog-title" tabindex="-1">Catálogo del laboratorio</h2><p>Los datos de proveedor y los supuestos se muestran por separado. Ninguna ficha certifica el contenedor ni representa una cotización.</p></div>
+      <div class="editor-hero-tag"><span>FUENTE</span><strong>Local</strong><span>SIN EDICIÓN</span></div>
+    </header>
+    <div id="catalog-content" aria-live="polite"><p>Cargando catálogo local…</p></div>
+  </section>
+  <div class="workspace" id="results-panel" hidden>
     <section class="card result-header"><div><p id="origin" class="eyebrow">CARGANDO DEMOSTRACIÓN</p><h2 id="view-title">Diseño inicial vs. diseño optimizado</h2><p id="view-context"></p></div><a id="download" class="download-button" role="button" aria-disabled="true">Descargar JSON visible</a></section>
+    <section class="card climate-study" id="climate-study" aria-labelledby="climate-study-title" hidden>
+      <div class="step-head"><span class="step-number" aria-hidden="true">↻</span><div><h3 id="climate-study-title">Repetir con otro clima</h3><p>Conserva los pedidos, el vehículo y los parámetros de esta corrida. Las fechas se desplazan juntas, sin cambiar sus horas.</p></div></div>
+      <form id="repeat-form"><fieldset id="repeat-controls"><legend class="sr-only">Nuevo periodo histórico</legend>
+        <div class="editor-grid">
+          <label>Localidad de comparación<select id="repeat-climate" required></select></label>
+          <label>Fecha de comparación<input id="repeat-date" type="date" required></label>
+        </div>
+        <button type="submit" id="repeat-submit">Repetir esta corrida</button>
+      </fieldset></form>
+      <p id="repeat-error" class="editor-error" role="alert" hidden></p>
+      <div id="climate-pair" hidden>
+        <h4>Comparación por perfil climático</h4><p id="climate-pair-context" class="muted"></p><div id="climate-pair-table" class="table-wrap"></div>
+        <div class="editor-actions"><button id="show-base-climate" type="button">Ver resultado base y sus curvas</button><button id="show-repeat-climate" type="button">Ver resultado repetido y sus curvas</button></div>
+      </div>
+    </section>
     <section class="card" id="reference-section" hidden><h2>Antes y después</h2><p>Mismos pedidos, horarios, clima y restricciones. Selecciona el diseño inicial abajo para revisar su primera desviación.</p><div id="reference-summary" class="table-wrap"></div></section>
     <section class="card" id="comparison-section" hidden><h2>Comparación de métodos</h2><p id="comparison-message"></p><div id="comparison-table" class="table-wrap"></div></section>
     <section class="card"><div class="section-head"><h2>Resultados de la búsqueda</h2><label>Corrida que se muestra<select id="run-selector"></select></label></div><p id="run-summary"></p><p id="fitness-description" class="muted"></p><div id="finalists" class="table-wrap"></div><p id="no-solutions" class="empty" hidden></p></section>
@@ -49,7 +140,7 @@
     </section>
     <section class="card"><h2 id="history-title">Evolución de la aptitud</h2><p>Azul: mejor válido de la población · violeta: promedio de válidos. Un hueco significa que no hubo válidos.</p><div id="history-chart" class="svg-wrap"></div><div id="history-table" class="table-wrap"></div></section>
     <section class="card" id="common-history-section" hidden><h2>Mejor aptitud acumulada por evaluaciones</h2><p>Azul: AG · ámbar: aleatoria. Cada curva usa sus evaluaciones acumuladas como eje común. Los inválidos y duplicados consumen presupuesto en ambos métodos.</p><div id="common-history" class="svg-wrap"></div></section>
-    <footer>FríoPorTurnos · Fundamentos de Inteligencia Artificial · Fase 4</footer>
+    <footer>FríoPorTurnos · Fundamentos de Inteligencia Artificial · Laboratorio local</footer>
   </div>
 </main>
 <noscript>Activa JavaScript para utilizar la interfaz. Los comandos de terminal siguen disponibles.</noscript>
