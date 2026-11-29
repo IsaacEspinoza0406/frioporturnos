@@ -2,3 +2,4 @@ __pycache__/
 *.py[cod]
 .venv/
 /docs/FrioPorTurnos_Propuesta_Actualizada.md
+/.local-data/
