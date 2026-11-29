@@ -9,6 +9,8 @@ from .evaluation import InputError, InvalidDesign, positive, validate_geometry, 
 from .models import Coolant, Size
 
 DEFAULT_CATALOG = Path(__file__).resolve().parents[1] / "data" / "catalogs.json"
+EXTENDED_CATALOG = DEFAULT_CATALOG.with_name("catalogs_extended.json")
+WEB_CATALOG_VERSION = "frioporturnos-web-v1"
 SCHEMAS = {
     "materials": {"conductivity": "W/(m K)", "density": "kg/m3", "cost": "MXN/m3",
                   "min_thickness": "mm", "max_thickness": "mm"},
