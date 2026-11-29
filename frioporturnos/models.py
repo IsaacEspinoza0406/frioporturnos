@@ -1,4 +1,8 @@
-"""Datos inmutables: cm, mm, kg, °C y fechas locales ISO 8601."""
+"""Datos inmutables: cm, mm, kg, °C y marcas temporales ISO 8601.
+
+Los perfiles heredados usan hora local ingenua; las nuevas rondas de capital
+se normalizan a instantes UTC antes de evaluar el modelo térmico.
+"""
 
 from dataclasses import dataclass
 from datetime import datetime

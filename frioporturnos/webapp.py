@@ -7,19 +7,26 @@ import threading
 import time
 import uuid
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+from urllib.error import HTTPError
+from urllib.request import urlopen
 
 from .climate import ClimateProfile
+from .capitals import CAPITALS
+from .climate_profiles import (ProfileError, download_profile, find_latest_complete_date,
+                               inventory as capital_inventory, request_url)
 from .custom_scenarios import (CUSTOM_LIMITS, WEB_CATALOG_VERSION, CustomInputError,
-                               build_custom_context, custom_catalog, custom_options, repeat_request, round_view)
+                               build_custom_context, custom_catalog, custom_options, repeat_request, round_view,
+                               _load_climate)
 from .evaluation import InputError, InvalidDesign
 from .optimization import SearchParameters, compare_searches, run_search
 from .optimize import load_context
 
 ROOT = Path(__file__).resolve().parents[1]
+CLIMATE_STORE = ROOT / ".local-data" / "climates"
 STATIC = Path(__file__).resolve().parent / "web"
 MAX_JOB_BODY = 128 * 1024
 SCENARIOS = {
@@ -73,7 +80,9 @@ def available_options():
 
 def make_view(report, scenario, climate, reference, origin, label, default_seed, elapsed=None, *, custom=None):
     # Las demos se vinculan al escenario original, incluidos los límites térmicos.
-    round_ = round_view(custom.context.round) if custom else read_json(ROOT / SCENARIOS[scenario][1])["round"]
+    round_ = (round_view(custom.context.round, custom.context.climate.metadata["timezone"]
+                         if custom.context.climate.utc_basis else None)
+              if custom else read_json(ROOT / SCENARIOS[scenario][1])["round"])
     reference_note = ("Diseño inicial guardado; no consume el presupuesto de búsqueda" if origin == "saved"
                       else "Diseño inicial reevaluado una vez, aparte del presupuesto por método")
     view = {"view_schema_version": 1, "origin": origin, "label": label,
@@ -122,6 +131,101 @@ def validate_request(data):
 
 class BusyError(ValueError):
     pass
+
+
+class ClimateUpdateService:
+    """Descargas explícitas en segundo plano; simulaciones nunca acceden a red."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.jobs = {}
+        self.active = None
+
+    def start(self, climate_id):
+        if climate_id == "all":
+            keys = [item["key"] for item in CAPITALS]
+            label = "las 32 capitales"
+        else:
+            if not isinstance(climate_id, str) or not climate_id.startswith("mx-"):
+                raise InputError("Selecciona una capital del catálogo")
+            key = climate_id.removeprefix("mx-")
+            city = next((item for item in CAPITALS if item["key"] == key), None)
+            if city is None:
+                raise InputError("Capital desconocida")
+            keys = [key]
+            label = city["name"]
+        with self.lock:
+            if self.active:
+                raise BusyError("Ya hay una actualización climática en curso")
+            job_id = uuid.uuid4().hex
+            self.active = job_id
+            self.jobs[job_id] = {"id": job_id, "capital_id": climate_id, "capital": label,
+                                 "state": "running", "message": "Consultando cobertura ERA5 disponible",
+                                 "completed": 0, "total": len(keys), "results": []}
+        thread = threading.Thread(target=self._run, args=(job_id, keys), daemon=True)
+        try:
+            thread.start()
+        except RuntimeError:
+            with self.lock:
+                self.jobs.pop(job_id, None)
+                self.active = None
+            raise
+        return self.status(job_id)
+
+    def _update_one(self, key):
+        city = next(item for item in CAPITALS if item["key"] == key)
+        def probe(capital_key, day):
+            try:
+                with urlopen(request_url(capital_key, day, day), timeout=90) as response:
+                    return json.loads(response.read())
+            except HTTPError as exc:
+                if exc.code in (400, 404):
+                    return {}  # fecha aún no disponible; la validación la descarta
+                raise
+        # Start from today and scan backward; provider's typical delay is not a
+        # cutoff. Each date must return all 24 UTC samples before it is accepted.
+        latest = find_latest_complete_date(key, datetime.now(timezone.utc).date(), probe,
+                                           max_lookback_days=14)
+        if latest is None:
+            raise ProfileError("No se encontró un día UTC completo dentro de los últimos 15 días")
+        end = datetime.fromisoformat(latest["metadata"]["coverage_end_utc"].replace("Z", "+00:00")).date()
+        profile = download_profile(key, date(2020, 1, 1), end, CLIMATE_STORE)
+        # A prior snapshot may be cached by an earlier simulation in this process.
+        _load_climate.cache_clear()
+        return {"key": key, "capital": city["name"], "state": "completed",
+                "coverage_start_utc": profile["metadata"]["coverage_start_utc"],
+                "coverage_end_utc": profile["metadata"]["coverage_end_utc"],
+                "sha256": profile["metadata"]["content_sha256"]}
+
+    def _run(self, job_id, keys):
+        results = []
+        try:
+            for index, key in enumerate(keys, 1):
+                city = next(item for item in CAPITALS if item["key"] == key)
+                with self.lock:
+                    self.jobs[job_id].update(current_capital=city["name"],
+                        message=f"({index}/{len(keys)}) Buscando el último día completo y validando {city['name']}")
+                try:
+                    result = self._update_one(key)
+                except Exception as exc:
+                    result = {"key": key, "capital": city["name"], "state": "error", "error": str(exc)}
+                results.append(result)
+                with self.lock:
+                    self.jobs[job_id].update(completed=index, results=list(results))
+            errors = sum(item["state"] == "error" for item in results)
+            with self.lock:
+                self.jobs[job_id].update(state="partial" if errors else "completed",
+                    message=(f"Actualización terminada: {len(results) - errors}/{len(results)} perfiles validados"),
+                    error_count=errors, current_capital=None)
+        finally:
+            with self.lock:
+                self.active = None
+
+    def status(self, job_id):
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if job is None:
+                raise KeyError("Actualización no encontrada")
+            return dict(job)
 
 
 def _comparison_baseline(job_id, view):
@@ -299,6 +403,7 @@ class LocalServer(ThreadingHTTPServer):
 
     def __init__(self, port=8000, service=None):
         self.service = service or JobService()
+        self.climate_updates = ClimateUpdateService()
         super().__init__(("127.0.0.1", port), Handler)
 
 
@@ -347,6 +452,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(available_options())
             if path == "/api/catalog":
                 return self.json(custom_catalog())
+            if path == "/api/climates":
+                return self.json({"profiles": capital_inventory(CLIMATE_STORE)})
+            if path.startswith("/api/climates/update/"):
+                return self.json(self.server.climate_updates.status(path.rsplit("/", 1)[1]))
             if path.startswith("/api/saved/"):
                 return self.json(self.server.service.downloadable(saved_view(path.rsplit("/", 1)[1])))
             if path.startswith("/api/download/"):
@@ -374,6 +483,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             self.local_request()
+            if self.path == "/api/climates/update":
+                length = int(self.headers.get("Content-Length", 0))
+                if length <= 0 or length > 4096:
+                    raise InputError("Solicitud de actualización vacía o demasiado grande")
+                if self.headers.get_content_type() != "application/json":
+                    raise InputError("Envíe el identificador de capital como application/json")
+                data = json.loads(self.rfile.read(length).decode("utf-8"))
+                if not isinstance(data, dict) or set(data) != {"climate"}:
+                    raise InputError("La solicitud solo puede incluir la capital elegida; no se envían datos de pedidos")
+                return self.json(self.server.climate_updates.start(data["climate"]), 202)
             if self.path != "/api/jobs":
                 return self.json({"error": "Recurso no encontrado"}, 404)
             length = int(self.headers.get("Content-Length", 0))

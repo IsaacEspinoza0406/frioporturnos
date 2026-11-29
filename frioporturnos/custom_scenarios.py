@@ -1,15 +1,19 @@
 """Adaptador de rondas web al núcleo; no escribe archivos ni acepta rutas del navegador."""
 
 import re
+from zoneinfo import ZoneInfo
 from copy import deepcopy
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from math import isfinite
 from pathlib import Path
 
 from .catalogs import EXTENDED_CATALOG, WEB_CATALOG_VERSION, load_catalog, value_of
 from .climate import ClimateError, ClimateProfile
+from .capital_time import LocalTimeError, local_to_utc, utc_to_local
+from .capitals import CAPITALS
+from .climate_profiles import ProfileError, inventory as capital_inventory, load_current
 from .evaluation import InputError
 from .models import Candidate, Coolant, Package, Round, Size, Stop, Vehicle
 from .optimization import FitnessSettings, SearchContext, SearchParameters
@@ -20,6 +24,8 @@ CUSTOM_CLIMATES = {
     "suchiapa": ("Suchiapa · histórico ERA5 2025", ROOT / "data/climate/suchiapa_2025.json"),
     "tuxtla": ("Tuxtla Gutiérrez · histórico ERA5 2025", ROOT / "data/climate/tuxtla_2025.json"),
 }
+CLIMATE_STORE = ROOT / ".local-data" / "climates"
+CAPITAL_CLIMATES = {f"mx-{item['key']}": item for item in CAPITALS}
 CUSTOM_LIMITS = {"max_packages": 120, "max_stops": 96, "max_hours": 24, "max_id_length": 64}
 CUSTOM_REQUEST_FIELDS = {"round", "climate", "refrigerant", "fitness", "seed", "population", "budget", "action"}
 ROUND_FIELDS = {"departure", "end", "vehicle", "stops", "packages"}
@@ -28,7 +34,7 @@ FITNESS_FIELDS = {
 }
 HISTORICAL_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 LOCAL_TIME = re.compile(
-    r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]{1,6})?)?"
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]{1,6})?)?(?:Z|[+-][0-9]{2}:[0-9]{2})?"
 )
 DIVIDER_MM = 50.0
 
@@ -64,11 +70,21 @@ def _integer(value, field, minimum, maximum):
     return value
 
 
-def _datetime(value, field):
+def _datetime(value, field, timezone_name=None):
     if not isinstance(value, str) or not LOCAL_TIME.fullmatch(value):
         raise CustomInputError(field, f"{field}: use una fecha y hora local completa, sin UTC ni desfase")
     try:
-        return datetime.fromisoformat(value)
+        parsed = datetime.fromisoformat(value)
+        if timezone_name:
+            if parsed.tzinfo is not None:
+                localized = parsed.astimezone(ZoneInfo(timezone_name))
+                if localized.replace(tzinfo=None) != parsed.replace(tzinfo=None) or localized.utcoffset() != parsed.utcoffset():
+                    raise LocalTimeError("el desfase no corresponde a la zona horaria de la capital")
+                return parsed.astimezone(timezone.utc)
+            return local_to_utc(parsed, timezone_name)
+        return parsed
+    except LocalTimeError as exc:
+        raise CustomInputError(field, f"{field}: {exc}") from exc
     except ValueError as exc:
         raise CustomInputError(field, f"{field}: fecha u hora inválida") from exc
 
@@ -93,10 +109,10 @@ def _size(value, field, minimum, maximum):
     return Size(*(_number(data[key], f"{field}.{key}", lo, maximum) for key, lo in zip(axes, minimum)))
 
 
-def _parse_round(data, climate_id, locality):
+def _parse_round(data, climate_id, locality, timezone_name=None):
     data = _object(data, ROUND_FIELDS, "round")
-    departure = _datetime(data["departure"], "round.departure")
-    end = _datetime(data["end"], "round.end")
+    departure = _datetime(data["departure"], "round.departure", timezone_name)
+    end = _datetime(data["end"], "round.end", timezone_name)
     if end < departure or end - departure > timedelta(hours=CUSTOM_LIMITS["max_hours"]):
         raise CustomInputError("round.end", "El fin no puede ser anterior a la salida ni exceder 24 horas")
 
@@ -112,7 +128,7 @@ def _parse_round(data, climate_id, locality):
         field = f"round.stops.{i}"
         row = _object(source, {"id", "arrival", "opening_seconds"}, field)
         identifier = _identifier(row["id"], field + ".id")
-        arrival = _datetime(row["arrival"], field + ".arrival")
+        arrival = _datetime(row["arrival"], field + ".arrival", timezone_name)
         if identifier in seen:
             raise CustomInputError(field + ".id", f"Identificador de parada duplicado: {identifier}")
         if not previous <= arrival <= end:
@@ -134,8 +150,8 @@ def _parse_round(data, climate_id, locality):
             raise CustomInputError(field + ".id", f"Identificador de pedido duplicado: {identifier}")
         if stop not in seen:
             raise CustomInputError(field + ".stop_id", f"Selecciona una parada existente para {identifier}")
-        start = _datetime(row["window_start"], field + ".window_start")
-        finish = _datetime(row["window_end"], field + ".window_end")
+        start = _datetime(row["window_start"], field + ".window_start", timezone_name)
+        finish = _datetime(row["window_end"], field + ".window_end", timezone_name)
         if finish < start:
             raise CustomInputError(field + ".window_end", f"La ventana de {identifier} termina antes de iniciar")
         initial, low, high = (_number(row[key], field + "." + key, -273.15, 1000)
@@ -152,16 +168,18 @@ def _parse_round(data, climate_id, locality):
     return Round(departure, end, tuple(stops), tuple(packages), vehicle, locality, climate_id)
 
 
-def round_view(round_):
-    """Convierte la instantánea a los mismos campos que entienden las vistas guardadas."""
+def round_view(round_, timezone_name=None):
+    """Serializa hora local conservando su desfase, para reproducir horas repetidas."""
+    def display(value):
+        return utc_to_local(value, timezone_name).isoformat() if timezone_name else value.isoformat()
     return {
-        "departure": round_.departure.isoformat(),
-        "end": round_.end.isoformat(),
+        "departure": display(round_.departure),
+        "end": display(round_.end),
         "locality": round_.locality,
         "historical_profile": round_.historical_profile,
         "vehicle": asdict(round_.vehicle),
-        "stops": [{**asdict(s), "arrival": s.arrival.isoformat()} for s in round_.stops],
-        "packages": [{**asdict(p), "window_start": p.window_start.isoformat(), "window_end": p.window_end.isoformat()}
+        "stops": [{**asdict(s), "arrival": display(s.arrival)} for s in round_.stops],
+        "packages": [{**asdict(p), "window_start": display(p.window_start), "window_end": display(p.window_end)}
                      for p in round_.packages],
     }
 
@@ -177,15 +195,33 @@ def _template(round_, catalog):
                      1.0, (empty, empty), {package.id: 0.5 for package in round_.packages})
 
 
-@lru_cache(maxsize=len(CUSTOM_CLIMATES))
+@lru_cache(maxsize=1)
 def _load_climate(climate_id):
-    # SearchContext toma una copia; las entradas de este caché no se entregan a clientes.
+    # SearchContext toma una copia; los snapshots publicados son inmutables.
+    if climate_id in CAPITAL_CLIMATES:
+        data = load_current(CLIMATE_STORE, CAPITAL_CLIMATES[climate_id]["key"])
+        return ClimateProfile(data)
     return ClimateProfile.load(CUSTOM_CLIMATES[climate_id][1])
 
 
 def custom_options():
-    return [{"id": key, "label": label, **_load_climate(key).metadata}
-            for key, (label, _) in CUSTOM_CLIMATES.items()]
+    current = {item["key"]: item for item in capital_inventory(CLIMATE_STORE)}
+    options = []
+    for key, city in CAPITAL_CLIMATES.items():
+        record = current[city["key"]]
+        period_start = record.get("coverage_start_utc")
+        if period_start:
+            stored_start = datetime.fromisoformat(period_start.replace("Z", "+00:00"))
+            first_local_2020 = local_to_utc(datetime(2020, 1, 1), city["timezone"])
+            period_start = max(stored_start, first_local_2020).isoformat().replace("+00:00", "Z")
+        options.append({"id": key, "label": f"{city['name']} · {city['entity']}",
+                        "locality": city["name"], "entity": city["entity"],
+                        "latitude": city["latitude"], "longitude": city["longitude"],
+                        "timezone": city["timezone"], "downloaded": record["downloaded"],
+                        "period_start": period_start,
+                        "period_end": record.get("coverage_end_utc"),
+                        "source": "Open-Meteo · ERA5"})
+    return options
 
 
 def custom_catalog():
@@ -193,8 +229,8 @@ def custom_catalog():
 
 
 def _climate_id(value):
-    if not isinstance(value, str) or value not in CUSTOM_CLIMATES:
-        raise CustomInputError("climate", "Elige el histórico local de Suchiapa o Tuxtla Gutiérrez")
+    if not isinstance(value, str) or value not in CAPITAL_CLIMATES:
+        raise CustomInputError("climate", "Elige una de las 32 capitales; los perfiles antiguos solo están en las demostraciones")
     return value
 
 
@@ -226,12 +262,22 @@ def build_custom_context(data, *, catalog=None):
     if action not in ("genetic", "compare"):
         raise CustomInputError("action", "Elige algoritmo genético o comparación de métodos")
     climate_id = _climate_id(data["climate"])
-    climate = _load_climate(climate_id)
-    round_ = _parse_round(data["round"], climate_id, climate.metadata["locality"])
+    try:
+        climate = _load_climate(climate_id)
+    except ProfileError as exc:
+        raise CustomInputError("climate", f"El perfil de esta capital no está descargado o no es válido. {exc}") from exc
+    zone = climate.metadata["timezone"] if climate.utc_basis else None
+    round_ = _parse_round(data["round"], climate_id, climate.metadata["locality"], zone)
+    if zone:
+        if utc_to_local(round_.departure, zone).date() < date(2020, 1, 1):
+            raise CustomInputError("round.departure", "Los perfiles de capital comienzan el 1 de enero de 2020 en hora local")
+        if utc_to_local(round_.end, zone).date() < date(2020, 1, 1):
+            raise CustomInputError("round.end", "Los perfiles de capital comienzan el 1 de enero de 2020 en hora local")
     try:
         climate.require_interval(round_.departure, round_.end, round_.locality)
     except ClimateError as exc:
-        field = "round.departure" if round_.departure.isoformat() < climate.metadata["period_start"] else "round.end"
+        begin = datetime.fromisoformat(climate.metadata["period_start"].replace("Z", "+00:00"))
+        field = "round.departure" if round_.departure < begin else "round.end"
         raise CustomInputError(field, f"El perfil histórico no cubre toda la ronda. {exc}") from exc
 
     catalog = custom_catalog() if catalog is None else catalog
@@ -254,7 +300,7 @@ def build_custom_context(data, *, catalog=None):
     thermal = ThermalSettings(refrigerant_id=refrigerant)
     context = SearchContext(round_, _template(round_, catalog), climate, catalog, thermal,
                             FitnessSettings(**fitness_fields))
-    view = round_view(context.round)
+    view = round_view(context.round, zone)
     normalized = {"round": {key: view[key] for key in sorted(ROUND_FIELDS)}, "climate": climate_id,
                   "refrigerant": refrigerant, "fitness": fitness_fields, "seed": parameters.seed,
                   "population": parameters.population_size, "budget": parameters.budget, "action": action}
@@ -270,16 +316,15 @@ def repeat_request(base, request):
         raise CustomInputError("date", "Usa una fecha histórica en formato AAAA-MM-DD")
     try:
         day = date.fromisoformat(raw_date)
-        if day.year != 2025:
-            raise ValueError("fuera de 2025")
         copy = deepcopy(base)
         round_ = copy["round"]
         offset = day - datetime.fromisoformat(round_["departure"]).date()
         for row, fields in [(round_, ("departure", "end")), *((s, ("arrival",)) for s in round_["stops"]),
                             *((p, ("window_start", "window_end")) for p in round_["packages"])]:
             for field in fields:
-                row[field] = (datetime.fromisoformat(row[field]) + offset).isoformat()
+                local = datetime.fromisoformat(row[field]).replace(tzinfo=None)
+                row[field] = (local + offset).isoformat()
     except (ValueError, OverflowError) as exc:
-        raise CustomInputError("date", "No se puede trasladar la ronda a esa fecha histórica de 2025") from exc
+        raise CustomInputError("date", "No se puede trasladar la ronda a esa fecha histórica") from exc
     copy["climate"] = climate_id
     return copy
