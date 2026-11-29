@@ -4,7 +4,22 @@ const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = (v,d=2) => v == null ? 'Sin válidos' : Number(v).toLocaleString('es-MX',{minimumFractionDigits:d,maximumFractionDigits:d});
 const hour = t => t.slice(11,19);
-const stamp = t => Date.parse(t.endsWith('Z') ? t : t+'Z'); // eje de horas locales, independiente de zona del navegador
+const stamp = t => Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/.test(t) ? t : t+'Z'); // admite UTC explícito y horas locales legacy
+const climateMeta = () => view?.inputs?.climate_profile || design?.climate_profile || run?.finalists?.[0]?.evaluation?.climate_profile || {};
+function climateLocalParts(t,zone=climateMeta().timezone){
+ if(!t)return '';
+ const date=new Date(stamp(t));
+ if(!zone)return t.replace('T',' ');
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(date).map(p=>[p.type,p.value]));
+ return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
+}
+function climateClock(t,meta=climateMeta()){
+ return meta.time_basis==='utc'?climateLocalParts(t,meta.timezone).slice(11,19):hour(t);
+}
+function climateDate(t,meta=climateMeta()){
+ return meta.time_basis==='utc'?climateLocalParts(t,meta.timezone).slice(0,10):t.slice(0,10);
+}
+function localDateFromUtc(t,zone){return climateLocalParts(t,zone).slice(0,16).replace(' ','T');}
 const palette=['#5ebcca','#edae60','#9a9bdd','#81bf89','#dd8d9c','#c4a568'];
 let options, view, run, runs=[], design, selection='0', busy=false, jobId=null;
 let panel='editor', jobOrigin='preset', customReady=false, climateStudy=null;
@@ -120,8 +135,8 @@ function climateRows(report){
 function repeatDateLimits(){
  const profile=options?.custom_climates?.find(c=>c.id===$('repeat-climate').value);
  if(!profile)return;
- $('repeat-date').min=profile.period_start.slice(0,10);
- $('repeat-date').max=profile.period_end.slice(0,10);
+ $('repeat-date').min=localDateFromUtc(profile.period_start,profile.timezone).slice(0,10);
+ $('repeat-date').max=localDateFromUtc(profile.period_end,profile.timezone).slice(0,10);
 }
 function renderClimateStudy(data, pair){
  const isCustom=data.scenario_id==='custom'&&!!data.job_id;
@@ -129,7 +144,9 @@ function renderClimateStudy(data, pair){
  $('climate-pair').hidden=true;
  climateStudy=null;
  if(!isCustom) return;
- setOptions('repeat-climate',(options.custom_climates||[]).map(c=>[c.id,c.locality||c.label]),data.climate_id);
+ const available=(options.custom_climates||[]).filter(c=>c.downloaded);
+ setOptions('repeat-climate',available.map(c=>[c.id,c.locality||c.label]),available.some(c=>c.id===data.climate_id)?data.climate_id:available[0]?.id);
+ if(!available.length){$('repeat-controls').disabled=true;$('repeat-error').hidden=false;$('repeat-error').textContent='Descarga un perfil de capital para habilitar la comparación climática.';return;}
  repeatDateLimits();
  const date=$('repeat-date');
  const currentDay=data.scenario.departure.slice(0,10), nextDay=new Date(currentDay+'T00:00:00Z');
@@ -172,8 +189,8 @@ function showView(data,pair=null){
  let index=runs.findIndex(r=>r.method===data.default_method&&r.parameters.seed===data.default_seed);if(index<0)index=0;
  $('origin').textContent=data.origin==='saved'?'RESULTADO GUARDADO · NO ES UNA CORRIDA NUEVA':'NUEVA EJECUCIÓN · PARÁMETROS SELECCIONADOS';
  $('view-title').textContent=data.label;
- const meta=runs[0].climate_profile,s=data.scenario;
- $('view-context').textContent=`${s.locality} · ${s.departure.replace('T',' ')} → ${s.end.replace('T',' ')} · ${meta.nature==='synthetic'?'Clima SINTÉTICO':'Clima histórico ERA5'} · ${meta.source}. Modelo y costos académicos.${data.elapsed_seconds!=null?' Duración: '+num(data.elapsed_seconds,2)+' s.':''}`;
+ const meta=data.inputs?.climate_profile||runs[0].climate_profile||runs[0].finalists?.[0]?.evaluation?.climate_profile||{},s=data.scenario;
+ $('view-context').textContent=`${s.locality} · ${s.departure.replace('T',' ')} → ${s.end.replace('T',' ')} · ${meta.nature==='synthetic'?'Clima SINTÉTICO':'Clima histórico ERA5'} · ${meta.source||'Open-Meteo'}${meta.timezone?' · '+meta.timezone:''}. Modelo y costos académicos.${data.elapsed_seconds!=null?' Duración: '+num(data.elapsed_seconds,2)+' s.':''}`;
  $('download').setAttribute('aria-disabled','false');
  setOptions('run-selector',runs.map((r,i)=>[i,`${r.method==='genetic'?'AG':'Aleatoria'} · semilla ${r.parameters.seed} · ${r.evaluations_performed} evaluaciones`]),index);
  renderComparison();selectRun();renderClimateStudy(data,pair);updateDownload();
@@ -206,7 +223,7 @@ function selectRun(){
 function renderReference(){
  const reference=view.reference;$('reference-section').hidden=!reference;if(!reference)return;
  const best=run.finalists[0]?.evaluation;
- const row=(name,e)=>[esc(name),`<span class="badge ${e.design_valid?'good':'bad'}">${e.design_valid?'Válido':'Inválido'}</span>`,num(e.accounting.cost_mxn),num(e.loaded_mass_kg,3),num(e.thermal_weighted_completeness_pct)+' %',`${e.completed_count}/${e.requested_count}`,esc(e.package_results.filter(p=>p.first_violation).map(p=>`${p.id}: ${p.first_violation.reason} a las ${hour(p.first_violation.time)}`).join('; ')||'Sin desviaciones térmicas')];
+ const row=(name,e)=>[esc(name),`<span class="badge ${e.design_valid?'good':'bad'}">${e.design_valid?'Válido':'Inválido'}</span>`,num(e.accounting.cost_mxn),num(e.loaded_mass_kg,3),num(e.thermal_weighted_completeness_pct)+' %',`${e.completed_count}/${e.requested_count}`,esc(e.package_results.filter(p=>p.first_violation).map(p=>`${p.id}: ${p.first_violation.reason} a las ${climateClock(p.first_violation.time,e.climate_profile)}`).join('; ')||'Sin desviaciones térmicas')];
  $('reference-summary').innerHTML=table(['Diseño','Estado','Costo MXN','Masa kg','Completitud','Entregables','Primera desviación'],[row('Inicial',reference),...(best?[row('Mejor encontrado',best)]:[])]);
 }
 function selectDesign(){
@@ -218,7 +235,7 @@ function selectDesign(){
  setOptions('layer-selector',[['all','Todas las bases Z'],...bases.map((z,i)=>[i,`Base Z = ${num(z,3)} cm`])],'all');
  setOptions('package-selector',e.loaded.map(p=>[p.id,`${p.id} · compartimento ${p.compartment}`]));
  $('pending').innerHTML=e.pending.length?table(['Pedido','Prioridad','Motivo'],e.pending.map(p=>[esc(p.id),esc(p.priority),esc(p.reason)])):'<p>Sin pedidos pendientes.</p>';
- $('coolant').innerHTML=table(['Compartimento','Energía inicial J','Consumida J','Remanente J','Agotamiento'],e.coolant_energy.map(r=>[esc(r.compartment),num(r.initial_j),num(r.consumed_j),num(r.remaining_j),esc(r.exhausted_at?hour(r.exhausted_at):'No agotado')]));
+ $('coolant').innerHTML=table(['Compartimento','Energía inicial J','Consumida J','Remanente J','Agotamiento'],e.coolant_energy.map(r=>[esc(r.compartment),num(r.initial_j),num(r.consumed_j),num(r.remaining_j),esc(r.exhausted_at?climateClock(r.exhausted_at,e.climate_profile):'No agotado')]));
  renderLayout();renderThermal();
  document.querySelectorAll('#finalists tbody tr').forEach((row,i)=>row.classList.toggle('selected',String(i)===selection));
 }
@@ -277,7 +294,7 @@ function plotSamples(values){
  return result;
 }
 /* Gráficas SVG locales; null rompe las líneas y no se interpreta como cero. */
-function chart(target,curves,{xLabel='Evaluaciones',yLabel='Aptitud',timeAxis=false,horizontal=[],vertical=[],points=[]}={}){
+function chart(target,curves,{xLabel='Evaluaciones',yLabel='Aptitud',timeAxis=false,timeZone='UTC',horizontal=[],vertical=[],points=[]}={}){
  const svg=svgRoot(target,'0 0 860 300',`${yLabel} por ${xLabel}`),pad={l:68,r:25,t:25,b:52},width=767,height=223;
  let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
  function include(x,y){
@@ -294,7 +311,7 @@ function chart(target,curves,{xLabel='Evaluaciones',yLabel='Aptitud',timeAxis=fa
  for(let i=0;i<=4;i++){const y=ymin+(ymax-ymin)*i/4,x=xmin+(xmax-xmin)*i/4;
   svg.append(svgNode('line',{x1:pad.l,x2:pad.l+width,y1:Y(y),y2:Y(y),class:'chart-grid'}));
   svg.append(svgNode('text',{x:pad.l-10,y:Y(y)+4,'text-anchor':'end',class:'chart-text'},num(y,2)));
-  const label=timeAxis?new Date(x).toISOString().slice(11,16):num(x,0);
+  const label=timeAxis?new Intl.DateTimeFormat('es-MX',{timeZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(x)):num(x,0);
   svg.append(svgNode('text',{x:X(x),y:height+pad.t+22,'text-anchor':'middle',class:'chart-text'},label));
  }
  for(const h of horizontal){svg.append(svgNode('line',{x1:pad.l,x2:pad.l+width,y1:Y(h.y),y2:Y(h.y),stroke:h.color||'#b65350','stroke-width':1.5,'stroke-dasharray':'6 4'}));svg.lastChild.append(svgNode('title',{},`Límite ${h.y} °C`));}
@@ -303,7 +320,7 @@ function chart(target,curves,{xLabel='Evaluaciones',yLabel='Aptitud',timeAxis=fa
  for(const c of curves){let segment=[];const flush=()=>{if(segment.length){const poly=svgNode('polyline',{points:segment.join(' '),fill:'none',stroke:c.color,'stroke-width':2.4});poly.append(svgNode('title',{},c.label));svg.append(poly);segment=[];}};
   const plotted=plotSamples(c.values);
   for(const p of plotted){if(!Number.isFinite(p.y)){flush();continue;}segment.push(`${X(p.x)},${Y(p.y)}`);}flush();
-  for(const p of plotted.filter(p=>Number.isFinite(p.y))){const dot=svgNode('circle',{cx:X(p.x),cy:Y(p.y),r:c.values.length>60?1:2.8,fill:c.color});dot.append(svgNode('title',{},`${c.label}: ${num(p.y,4)} · ${timeAxis?new Date(p.x).toISOString().slice(11,19):p.x}`));svg.append(dot);}
+  for(const p of plotted.filter(p=>Number.isFinite(p.y))){const dot=svgNode('circle',{cx:X(p.x),cy:Y(p.y),r:c.values.length>60?1:2.8,fill:c.color});dot.append(svgNode('title',{},`${c.label}: ${num(p.y,4)} · ${timeAxis?new Intl.DateTimeFormat('es-MX',{timeZone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(p.x)):p.x}`));svg.append(dot);}
  }
  for(const p of points){const x=X(p.x),y=Y(p.y);svg.append(svgNode('path',{d:`M ${x-5} ${y-5} L ${x+5} ${y+5} M ${x+5} ${y-5} L ${x-5} ${y+5}`,stroke:'#bf3737','stroke-width':2}));}
  svg.append(svgNode('text',{x:20,y:15,class:'chart-title'},yLabel));svg.append(svgNode('text',{x:pad.l+width/2,y:290,'text-anchor':'middle',class:'chart-text'},xLabel));
@@ -313,11 +330,12 @@ function renderThermal(){
  if(!p||!definition){$('thermal-chart').replaceChildren();$('thermal-note').textContent='No hay paquetes cargados para graficar.';updateDownload();return;}
  const rows=design.temperature_series[id].filter(row=>row.time<=p.delivery_time),violation=p.first_violation;
  const events=design.events.filter(e=>e.type==='opening'&&e.compartment===p.compartment&&e.time<=p.delivery_time);
- $('thermal-note').textContent=`${id} · C${p.compartment} · rango [${definition.min_c}, ${definition.max_c}] °C · entrega ${hour(p.delivery_time)}. Aperturas: ${events.map(e=>hour(e.time)+' ('+e.duration_seconds+' s)').join(', ')||'ninguna'}. ${violation?`Primera desviación por ${violation.reason}: ${hour(violation.time)}; detectada a ${hour(violation.detected_at)} con ${num(violation.temperature_c,3)} °C.`:'Conserva ambos límites desde la salida hasta la entrega.'}`;
+ const meta=design.climate_profile||climateMeta(),timeZone=meta.time_basis==='utc'?meta.timezone:'UTC';
+ $('thermal-note').textContent=`${id} · C${p.compartment} · rango [${definition.min_c}, ${definition.max_c}] °C · entrega ${climateClock(p.delivery_time,meta)}. Aperturas: ${events.map(e=>climateClock(e.time,meta)+' ('+e.duration_seconds+' s)').join(', ')||'ninguna'}. ${violation?`Primera desviación por ${violation.reason}: ${climateClock(violation.time,meta)}; detectada a ${climateClock(violation.detected_at,meta)} con ${num(violation.temperature_c,3)} °C.`:'Conserva ambos límites desde la salida hasta la entrega.'}`;
  chart('thermal-chart',[{label:id,color:'#1689b6',values:rows.map(row=>({x:stamp(row.time),y:row.temperature_c}))}],{
-  xLabel:'Hora local · '+p.delivery_time.slice(0,10),yLabel:'Temperatura °C',timeAxis:true,
+  xLabel:'Hora local · '+climateDate(p.delivery_time,meta),yLabel:'Temperatura °C',timeAxis:true,timeZone,
   horizontal:[{y:definition.min_c},{y:definition.max_c}],
-  vertical:[...events.map(e=>({x:stamp(e.time),color:'#d99929',label:`Apertura C${e.compartment} ${hour(e.time)} · ${e.duration_seconds} s`})),{x:stamp(p.delivery_time),color:'#147b5b',label:'Entrega '+hour(p.delivery_time)}],
+  vertical:[...events.map(e=>({x:stamp(e.time),color:'#d99929',label:`Apertura C${e.compartment} ${climateClock(e.time,meta)} · ${e.duration_seconds} s`})),{x:stamp(p.delivery_time),color:'#147b5b',label:'Entrega '+climateClock(p.delivery_time,meta)}],
   points:violation?[{x:stamp(violation.time),y:violation.time_method==='linear_step_crossing'?(violation.reason==='calor'?definition.max_c:definition.min_c):violation.temperature_c}]:[]});updateDownload();
 }
 function renderHistory(){
@@ -337,6 +355,15 @@ function updateDownload(){
  $('download').download=`frioporturnos-${view.origin==='saved'?'guardado':'nuevo'}-${view.scenario_id}.json`;
 }
 async function init(){try{
+ window.addEventListener('climate-options-updated',event=>{
+  if(!options)return;
+  options.custom_climates=event.detail||[];
+  if(!$('climate-study').hidden){
+   const available=options.custom_climates.filter(c=>c.downloaded),selected=$('repeat-climate').value;
+   setOptions('repeat-climate',available.map(c=>[c.id,c.locality||c.label]),available.some(c=>c.id===selected)?selected:available[0]?.id);
+   if(available.length)repeatDateLimits();
+  }
+ });
  for(const key of ['editor','results','catalog']) $('nav-'+key).addEventListener('click',()=>setPanel(key,true));
  $('view-catalog').addEventListener('click',()=>setPanel('catalog',true));
  $('repeat-climate').addEventListener('change',repeatDateLimits);

@@ -39,17 +39,23 @@
   <section class="workspace" id="editor-panel" aria-labelledby="editor-title">
     <header class="editor-hero">
       <div><p class="eyebrow">MESA DE OPERACIONES / CADENA DE FRÍO</p><h2 id="editor-title" tabindex="-1">Configurar ronda</h2><p>Captura una salida de reparto y sus pedidos. El algoritmo prueba diseños de contenedor; no cambia la ruta ni sus horarios.</p></div>
-      <div class="editor-hero-tag"><span>HISTÓRICO ERA5</span><strong>2025</strong><span>HORA LOCAL DE CHIAPAS</span></div>
+      <div class="editor-hero-tag"><span>32 CAPITALES DE MÉXICO</span><strong>ERA5</strong><span>DESCARGA LOCAL EXPLÍCITA</span></div>
     </header>
     <form id="custom-form" novalidate>
       <fieldset id="custom-controls" disabled><legend class="sr-only">Datos para la corrida personalizada</legend>
         <section class="card editor-step" aria-labelledby="route-title">
           <div class="step-head"><span class="step-number" aria-hidden="true">01</span><div><h3 id="route-title">Clima y ruta</h3><p>Fechas completas: la ronda puede cruzar medianoche si el histórico tiene cobertura.</p></div></div>
           <div class="editor-grid">
-            <label>Localidad del histórico<select id="round-climate" data-path="climate" required aria-describedby="round-coverage"></select></label>
+            <label>Capital y perfil climático<select id="round-climate" data-path="climate" required aria-describedby="round-coverage climate-status"></select></label>
             <label>Fecha y hora de salida<input id="round-departure" type="datetime-local" step="1" data-path="round.departure" required></label>
+            <label id="departure-offset-label" class="time-offset-label" hidden>Desfase UTC (hora repetida)<select id="departure-offset" aria-label="Desfase UTC para salida" required></select></label>
             <label>Fecha y hora de fin<input id="round-end" type="datetime-local" step="1" data-path="round.end" required></label>
+            <label id="end-offset-label" class="time-offset-label" hidden>Desfase UTC (hora repetida)<select id="end-offset" aria-label="Desfase UTC para fin" required></select></label>
           </div>
+          <div class="editor-actions"><button type="button" id="climate-update">Descargar / actualizar esta capital</button><button type="button" id="climate-update-all">Actualizar las 32 capitales</button><span id="climate-status" class="muted" role="status" aria-live="polite"></span></div>
+          <progress id="climate-progress" max="32" value="0" hidden aria-label="Progreso de actualización de perfiles climáticos"></progress>
+          <ul id="climate-results" class="muted" aria-live="polite" hidden></ul>
+          <p class="muted">ERA5 es un reanálisis horario, no medición directa ni pronóstico. Fuente: Open-Meteo y Copernicus/ECMWF. Datos con licencia CC BY 4.0; atribución: Open-Meteo, Copernicus y ECMWF.</p>
           <p class="editor-readout" id="round-coverage"></p>
           <div class="editor-subhead"><h4>Secuencia de paradas <span class="record-count" id="stop-count"></span></h4><button id="add-stop" type="button">+ Agregar parada</button></div>
           <div id="stop-rows" class="record-list"></div>
