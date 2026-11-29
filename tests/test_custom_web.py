@@ -1,23 +1,72 @@
 """Contrato local, reconstrucción y regresiones de rondas capturadas en la web."""
 
 import json
+import tempfile
 import threading
 import time
 import unittest
 from copy import deepcopy
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from frioporturnos.catalogs import WEB_CATALOG_VERSION, load_catalog
+from frioporturnos.capitals import CAPITALS
+from frioporturnos.climate_profiles import download_profile
+from frioporturnos.capital_time import local_to_utc
 from frioporturnos.custom_scenarios import CustomInputError, build_custom_context, repeat_request
 from frioporturnos.optimization import compare_searches
 from frioporturnos.verify_search import verify_report
 from frioporturnos.webapp import MAX_JOB_BODY, LocalServer
+import frioporturnos.custom_scenarios as custom_scenarios
+import frioporturnos.webapp as webapp
 
 
-def captured_request(package_count=1, start=datetime(2025, 6, 18, 6, 30)):
+_CLIMATE_TEMP = tempfile.TemporaryDirectory()
+_CLIMATE_STORE = Path(_CLIMATE_TEMP.name)
+_CLIMATE_PATCHES = [
+    patch("frioporturnos.custom_scenarios.CLIMATE_STORE", _CLIMATE_STORE),
+    patch("frioporturnos.webapp.CLIMATE_STORE", _CLIMATE_STORE),
+]
+for _patcher in _CLIMATE_PATCHES: _patcher.start()
+
+
+class _FixtureResponse:
+    def __init__(self, data): self.data = data
+    def __enter__(self): return self
+    def __exit__(self, *args): pass
+    def read(self): return json.dumps(self.data).encode()
+
+
+def _install_climate_fixture(key):
+    city = next(item for item in CAPITALS if item["key"] == key)
+    start, end = date(2020, 1, 1), date(2021, 1, 2)
+    first = datetime.combine(start, datetime.min.time(), timezone.utc)
+    hours = int((datetime.combine(end, datetime.min.time(), timezone.utc) - first).total_seconds() // 3600) + 24
+    data = {"latitude": round(city["latitude"] / .25) * .25,
+            "longitude": round(city["longitude"] / .25) * .25,
+            "timezone": "GMT", "timezone_abbreviation": "GMT",
+            "hourly_units": {"temperature_2m": "°C"},
+            "hourly": {"time": [(first + timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M") for i in range(hours)],
+                       "temperature_2m": [24.0] * hours}}
+    download_profile(key, start, end, _CLIMATE_STORE,
+        opener=lambda *args, **kwargs: _FixtureResponse(data))
+
+
+def setUpModule():
+    _install_climate_fixture("05")
+    _install_climate_fixture("01")
+    custom_scenarios._load_climate.cache_clear()
+
+
+def tearDownModule():
+    for value in reversed(_CLIMATE_PATCHES): value.stop()
+    _CLIMATE_TEMP.cleanup()
+
+
+def captured_request(package_count=1, start=datetime(2020, 6, 18, 6, 30)):
     stop = start + timedelta(minutes=20)
     finish = start + timedelta(minutes=35)
     return {
@@ -35,7 +84,7 @@ def captured_request(package_count=1, start=datetime(2025, 6, 18, 6, 30)):
                 for i in range(package_count)
             ],
         },
-        "climate": "tuxtla",
+        "climate": "mx-05",
         "refrigerant": "MODELED_PCM_SP21",
         "fitness": {"completeness_weight": 1.4, "cost_weight": 0.3, "mass_weight": 0.1,
                     "mass_reference_kg": 110, "cost_reference_mxn": 7000},
@@ -46,9 +95,9 @@ def captured_request(package_count=1, start=datetime(2025, 6, 18, 6, 30)):
 class CustomContextTests(unittest.TestCase):
     def test_request_normalizes_seconds_and_recreates_exact_context(self):
         request = captured_request()
-        request["round"]["departure"] = "2025-06-18T06:30"
+        request["round"]["departure"] = "2020-06-18T06:30"
         result = build_custom_context(request)
-        self.assertEqual(result.request["round"]["departure"], "2025-06-18T06:30:00")
+        self.assertEqual(result.request["round"]["departure"], "2020-06-18T06:30:00-05:00")
         self.assertNotIn("locality", result.request["round"])
         self.assertEqual(result.context.round.locality, "Tuxtla Gutiérrez")
         self.assertEqual(result.context.thermal.refrigerant_id, "MODELED_PCM_SP21")
@@ -62,27 +111,29 @@ class CustomContextTests(unittest.TestCase):
         self.assertEqual(result.context.round.packages[0].priority, 1)
 
     def test_first_and_last_days_respect_interpolation_coverage(self):
-        for start in (datetime(2025, 1, 1, 0, 0), datetime(2025, 12, 31, 22, 25)):
+        for start in (datetime(2020, 1, 1, 0, 0), datetime(2021, 1, 2, 16, 25)):
             with self.subTest(start=start):
-                context = build_custom_context(captured_request(start=start)).context
-                self.assertEqual(context.round.departure, start)
-        request = captured_request(start=datetime(2025, 12, 31, 22, 26))
+                request_data = captured_request(start=start)
+                context = build_custom_context(request_data).context
+                self.assertEqual(context.round.departure,
+                                 local_to_utc(start, "America/Mexico_City"))
+        request = captured_request(start=datetime(2021, 1, 3, 0, 0))
         with self.assertRaises(CustomInputError) as exc:
             build_custom_context(request)
         self.assertEqual(exc.exception.field, "round.end")
-        self.assertIn("2026-01-01", str(exc.exception))
+        self.assertIn("2021-01-03", str(exc.exception))
 
     def test_repetition_preserves_midnight_crossing_and_settings(self):
-        request = build_custom_context(captured_request(start=datetime(2025, 6, 18, 23, 50))).request
-        shifted = repeat_request(request, {"repeat_of": "unused", "date": "2025-03-03", "climate": "suchiapa"})
-        self.assertEqual(shifted["round"]["departure"], "2025-03-03T23:50:00")
-        self.assertEqual(shifted["round"]["end"], "2025-03-04T00:25:00")
-        self.assertEqual(shifted["round"]["stops"][0]["arrival"], "2025-03-04T00:10:00")
-        self.assertEqual(shifted["round"]["packages"][0]["window_end"], "2025-03-04T00:25:00")
+        request = build_custom_context(captured_request(start=datetime(2020, 6, 18, 23, 50))).request
+        shifted = repeat_request(request, {"repeat_of": "unused", "date": "2020-03-03", "climate": "mx-01"})
+        self.assertEqual(shifted["round"]["departure"], "2020-03-03T23:50:00")
+        self.assertEqual(shifted["round"]["end"], "2020-03-04T00:25:00")
+        self.assertEqual(shifted["round"]["stops"][0]["arrival"], "2020-03-04T00:10:00")
+        self.assertEqual(shifted["round"]["packages"][0]["window_end"], "2020-03-04T00:25:00")
         for key in ("refrigerant", "fitness", "seed", "population", "budget", "action"):
             self.assertEqual(shifted[key], request[key])
-        self.assertEqual(request["round"]["departure"], "2025-06-18T23:50:00")
-        self.assertEqual(build_custom_context(shifted).context.round.locality, "Suchiapa")
+        self.assertEqual(request["round"]["departure"], "2020-06-18T23:50:00-05:00")
+        self.assertEqual(build_custom_context(shifted).context.round.locality, "Aguascalientes")
 
     def test_field_validation_fails_before_search(self):
         mutations = [
@@ -92,17 +143,17 @@ class CustomContextTests(unittest.TestCase):
             ("refrigerant", lambda q: q.update(refrigerant=["MODELED_PCM_SP21"])),
             ("fitness.cost_weight", lambda q: q["fitness"].update(cost_weight=float("nan"))),
             ("fitness.cost_reference_mxn", lambda q: q["fitness"].update(cost_reference_mxn=1e-320)),
-            ("round.end", lambda q: q["round"].update(end="2025-06-20T07:05")),
+            ("round.end", lambda q: q["round"].update(end="2020-06-20T07:05")),
             ("round.departure", lambda q: q["round"].update(departure="2025-06-18T06:30:00Z")),
             ("round.vehicle.space.width", lambda q: q["round"]["vehicle"]["space"].update(width=79.9)),
             ("round.vehicle.coolant_available_kg", lambda q: q["round"]["vehicle"].update(coolant_available_kg=-1)),
-            ("round.stops.0.arrival", lambda q: q["round"]["stops"][0].update(arrival="2025-06-18T06:00")),
+            ("round.stops.0.arrival", lambda q: q["round"]["stops"][0].update(arrival="2020-06-18T06:00")),
             ("round.stops.1.id", lambda q: q["round"]["stops"].append(deepcopy(q["round"]["stops"][0]))),
             ("round.packages.1.id", lambda q: q["round"]["packages"].append(deepcopy(q["round"]["packages"][0]))),
             ("round.packages.0.priority", lambda q: q["round"]["packages"][0].update(priority=10**1000)),
             ("round.packages.0.mass_kg", lambda q: q["round"]["packages"][0].update(mass_kg=True)),
             ("round.packages.0.stop_id", lambda q: q["round"]["packages"][0].update(stop_id="B")),
-            ("round.packages.0.window_end", lambda q: q["round"]["packages"][0].update(window_end="2025-06-18T06:00")),
+            ("round.packages.0.window_end", lambda q: q["round"]["packages"][0].update(window_end="2020-06-18T06:00")),
             ("round.packages.0.max_c", lambda q: q["round"]["packages"][0].update(max_c=-36)),
         ]
         for field, change in mutations:
@@ -161,10 +212,12 @@ class CustomHTTPTests(unittest.TestCase):
     def test_options_and_catalog_do_not_change_demos(self):
         status, options = self.request("/api/options")
         self.assertEqual(status, 200)
-        self.assertEqual({entry["id"] for entry in options["custom_climates"]}, {"tuxtla", "suchiapa"})
-        for entry in options["custom_climates"]:
-            self.assertEqual(entry["period_start"], "2025-01-01T00:00:00")
-            self.assertEqual(entry["period_end"], "2025-12-31T23:00:00")
+        self.assertEqual(len(options["custom_climates"]), 32)
+        self.assertEqual({entry["id"] for entry in options["custom_climates"] if entry["downloaded"]},
+                         {"mx-01", "mx-05"})
+        self.assertFalse(any(entry["id"] in {"tuxtla", "suchiapa"} for entry in options["custom_climates"]))
+        self.assertTrue(all(entry["period_start"].endswith("Z") for entry in options["custom_climates"]
+                            if entry["downloaded"]))
         self.assertGreaterEqual(options["custom_limits"]["max_packages"], 80)
         self.assertEqual(options["custom_catalog_version"], WEB_CATALOG_VERSION)
         status, catalog = self.request("/api/catalog")
@@ -185,7 +238,7 @@ class CustomHTTPTests(unittest.TestCase):
         key = self.start(request)
         self.assertEqual(self.finished(key)["state"], "completed")
         view = self.result(key)
-        self.assertEqual((view["scenario_id"], view["climate_id"]), ("custom", "tuxtla"))
+        self.assertEqual((view["scenario_id"], view["climate_id"]), ("custom", "mx-05"))
         self.assertEqual(view["scenario"]["locality"], "Tuxtla Gutiérrez")
         self.assertIsNone(view["reference"])
         self.assertEqual(len(view["scenario"]["packages"]), 80)
@@ -210,25 +263,25 @@ class CustomHTTPTests(unittest.TestCase):
         self.assertGreater(verify_report(downloaded["report"], restored.context)["verification_evaluations"], 0)
 
     def test_climate_repeat_uses_retained_input_and_has_base_link(self):
-        key = self.start(captured_request(3, datetime(2025, 6, 18, 23, 50)))
+        key = self.start(captured_request(3, datetime(2020, 6, 18, 23, 50)))
         self.assertEqual(self.finished(key)["state"], "completed")
         base = self.result(key)
-        repeat_id = self.start({"repeat_of": key, "climate": "suchiapa", "date": "2025-01-22"})
+        repeat_id = self.start({"repeat_of": key, "climate": "mx-01", "date": "2020-01-22"})
         self.assertEqual(self.finished(repeat_id)["state"], "completed")
         new = self.result(repeat_id)
         self.assertEqual(new["climate_comparison"]["base_job_id"], key)
         self.assertEqual(new["climate_comparison"]["base"]["departure"], base["scenario"]["departure"])
-        self.assertEqual(new["scenario"]["departure"], "2025-01-22T23:50:00")
-        self.assertEqual(new["scenario"]["end"], "2025-01-23T00:25:00")
-        self.assertEqual(new["scenario"]["stops"][0]["arrival"], "2025-01-23T00:10:00")
-        self.assertEqual(new["scenario"]["packages"][0]["window_end"], "2025-01-23T00:25:00")
-        self.assertEqual(new["scenario"]["locality"], "Suchiapa")
+        self.assertEqual(new["scenario"]["departure"], "2020-01-22T23:50:00-06:00")
+        self.assertEqual(new["scenario"]["end"], "2020-01-23T00:25:00-06:00")
+        self.assertEqual(new["scenario"]["stops"][0]["arrival"], "2020-01-23T00:10:00-06:00")
+        self.assertEqual(new["scenario"]["packages"][0]["window_end"], "2020-01-23T00:25:00-06:00")
+        self.assertEqual(new["scenario"]["locality"], "Aguascalientes")
         for field in ("fitness", "refrigerant", "action", "seed", "budget", "population"):
             self.assertEqual(new["requested_parameters"][field], base["requested_parameters"][field])
         self.assertNotIn("repeat_of", new["requested_parameters"])
         self.assertNotEqual(new["inputs"]["context_fingerprint"], base["inputs"]["context_fingerprint"])
         self.assertEqual(self.result(key)["scenario"], base["scenario"])
-        status, error = self.request("/api/jobs", {"repeat_of": key, "climate": "suchiapa", "date": "2025-12-31"})
+        status, error = self.request("/api/jobs", {"repeat_of": key, "climate": "mx-01", "date": "2021-01-03"})
         self.assertEqual(status, 400)
         self.assertEqual(error["field"], "date")
 
@@ -244,7 +297,7 @@ class CustomHTTPTests(unittest.TestCase):
 
     def test_window_mismatch_is_pending_and_not_rejected(self):
         request = captured_request(2)
-        request["round"]["packages"][0]["window_end"] = "2025-06-18T06:36:00"
+        request["round"]["packages"][0]["window_end"] = "2020-06-18T06:36:00"
         key = self.start(request)
         self.assertEqual(self.finished(key)["state"], "completed")
         pending = self.result(key)["report"]["finalists"][0]["evaluation"]["pending"]
@@ -259,8 +312,8 @@ class CustomHTTPTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(error["field"], "fitness.mass_weight")
         self.assertEqual(self.server.service.jobs, {})
-        self.assertEqual(self.request("/api/jobs", {"repeat_of": "f" * 32, "climate": "tuxtla",
-                                                   "date": "2025-01-01"})[1]["field"], "repeat_of")
+        self.assertEqual(self.request("/api/jobs", {"repeat_of": "f" * 32, "climate": "mx-05",
+                                                   "date": "2020-01-01"})[1]["field"], "repeat_of")
 
         request = captured_request()
         started, release = threading.Event(), threading.Event()

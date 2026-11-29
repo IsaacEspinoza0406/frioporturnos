@@ -43,8 +43,9 @@ def validate_round(round_: Round):
     times += [t for p in round_.packages for t in (p.window_start, p.window_end)]
     if any(not isinstance(t, datetime) for t in times):
         raise InputError("Se requieren fechas completas de tipo datetime")
-    if any(t.tzinfo is not None for t in times):
-        raise InputError("Use fechas locales sin offset en toda la ronda")
+    aware = [t.tzinfo is not None and t.utcoffset() is not None for t in times]
+    if any(aware) and not all(aware):
+        raise InputError("No mezcle fechas locales sin zona e instantes con desfase en una ronda")
     if round_.end < round_.departure:
         raise InputError("Fin de ronda anterior a salida")
     stop_ids = [s.id for s in round_.stops]

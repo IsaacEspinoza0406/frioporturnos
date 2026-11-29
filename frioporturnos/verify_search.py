@@ -3,7 +3,6 @@
 import argparse
 import json
 import sys
-from dataclasses import asdict
 from pathlib import Path
 
 from .evaluation import InputError, InvalidDesign
@@ -89,14 +88,15 @@ def verify_document(document):
         return verify_report(document, context)
 
     # La descarga no se usa como fuente de rutas ni para modificar catálogo/clima.
-    from .custom_scenarios import build_custom_context
+    from .custom_scenarios import build_custom_context, round_view
 
     request = document["requested_parameters"]
     prepared = build_custom_context(request)
     context = prepared.context
     if (document["climate_id"] != request["climate"] or
             document["inputs"] != _json_shape(prepared.provenance()) or
-            document["scenario"] != _json_shape(asdict(context.round))):
+            document["scenario"] != _json_shape(round_view(context.round,
+                context.climate.metadata["timezone"] if context.climate.utc_basis else None))):
         raise InputError("La ronda o sus insumos no reproducen la descarga")
 
     report = document["report"]
