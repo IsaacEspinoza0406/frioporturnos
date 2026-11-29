@@ -7,6 +7,8 @@ from math import exp
 from .catalogs import find, load_catalog, prepare_candidate, value_of
 from .evaluation import InputError, evaluate, positive
 
+MAX_TRACE_POINTS_PER_DESIGN = 200_000
+
 
 @dataclass(frozen=True)
 class ThermalSettings:
@@ -78,8 +80,17 @@ def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
     events = []
     delivered = set()
     node_capacity = settings.compartment_capacity_j_k
+    trace_points = 0
+
+    def reserve_trace(count):
+        nonlocal trace_points
+        trace_points += count
+        if trace_points > MAX_TRACE_POINTS_PER_DESIGN:
+            raise InputError("La ronda requiere demasiadas muestras térmicas por diseño; "
+                             "reduzca la duración o revise las masas y dimensiones de los paquetes")
 
     def record_package(key, time, phase, previous=None, start=None):
+        reserve_trace(1)
         temperature = package_temps[key]
         series[key].append({"time": time.isoformat(), "phase": phase, "temperature_c": temperature})
         p = all_packages[key]
@@ -103,6 +114,7 @@ def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
             exhausted_at[i] = time.isoformat()
 
     def record_compartments(time, phase):
+        reserve_trace(2)
         ambient = climate.temperature_at(time)
         for i in range(2):
             compartment_series[i].append({"time": time.isoformat(), "phase": phase,

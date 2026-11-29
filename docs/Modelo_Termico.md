@@ -102,8 +102,10 @@ agotamiento. No se afirma modelar una curva real de cambio de fase del refrigera
 Se usa Euler explícito con paso máximo de 60 s configurable entre 1 y 60 s. Para
 estabilidad, se reduce además a `0.2 C / suma_G` para cada nodo de compartimento y
 a `0.2 C_p / G_p` para cada paquete. También se recorta para coincidir con paradas
-y fin de ronda. Se rechazan entradas que exijan pasos menores a un microsegundo
-o más de 200000 pasos. El intercambio interno de energía es igual y opuesto;
+y fin de ronda. Se rechazan entradas que exijan pasos menores a un microsegundo,
+más de 200000 pasos o más de 200000 muestras acumuladas entre las curvas de
+paquetes y compartimentos de un diseño. Se informa el límite sin recortar las
+curvas ni aceptar un diseño sin simular. El intercambio interno de energía es igual y opuesto;
 el exterior, las aperturas y el refrigerante son los intercambios externos.
 
 ## Aperturas y entregas

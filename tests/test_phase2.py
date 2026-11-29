@@ -79,6 +79,16 @@ class Phase2Tests(unittest.TestCase):
             self.assertAlmostEqual(volume_cm3, 0.1 / 1000 * 1e6)
             self.assertEqual(result["coolant_energy"][i]["initial_j"], 0.1 * 180000)
 
+    def test_limit_on_combined_thermal_trace_points(self):
+        reference = self.run_case()
+        points = sum(map(len, reference["temperature_series"].values()))
+        points += sum(map(len, reference["compartment_series"]))
+        with patch("frioporturnos.thermal.MAX_TRACE_POINTS_PER_DESIGN", points):
+            self.assertEqual(self.run_case(), reference)
+        with patch("frioporturnos.thermal.MAX_TRACE_POINTS_PER_DESIGN", points - 1):
+            with self.assertRaisesRegex(InputError, "demasiadas muestras"):
+                self.run_case()
+
     def test_catalog_identifiers_and_thickness(self):
         for c in (replace(self.c, body_material="inexistente"), replace(self.c, door1_mm=5)):
             with self.assertRaises(InvalidDesign):
