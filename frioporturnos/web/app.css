@@ -207,6 +207,7 @@ footer {color:var(--console-secondary)}
 @media(min-width:761px) and (max-width:1100px) {main > aside {flex-basis:240px}}
 /* Chart strokes are generated in light monochrome by the renderer. */
 .svg-wrap svg {background:#202223;border-color:#5d605e;filter:none}
+#layout svg {min-width:0;max-height:500px}
 .chart-text,.chart-title,.layout-label {fill:#eeeeea}
 .layout-id {fill:#111}
 .chart-grid {stroke:#555856}
