@@ -64,6 +64,13 @@ class WebRedesignContract(unittest.TestCase):
             self.assertTrue(details, node)
             self.assertNotIn("open", details[-1]["attrs"], node)
 
+    def test_climate_repeat_preserves_base_date_and_explains_missing_coverage(self):
+        markup = HTML.read_text(encoding="utf-8")
+        script = (HTML.parent / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="repeat-date-hint"', markup)
+        self.assertIn("date.value=data.scenario.departure.slice(0,10)", script)
+        self.assertIn("se conserva; el perfil seleccionado no tiene cobertura", script)
+
     def test_six_navigation_controls_identify_real_sections(self):
         for name, target in {"editor": "route-section", "packages": "packages-section", "vehicle": "vehicle-section", "execute": "execute-section", "results": "results-panel", "catalog": "catalog-panel"}.items():
             with self.subTest(name=name):
