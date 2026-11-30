@@ -202,3 +202,9 @@ La población de la siguiente generación $P_{t+1}$ se llena frente por frente. 
 - CLI: `--variant nsga2` en [`frioporturnos/optimize.py`](../frioporturnos/optimize.py). Compatible con `--packing-policy bilevel` y `--capacity-model dynamic`.
 - API Web / Editor: `"algorithm_variant": "nsga2"` en la solicitud JSON.
 - Auditoría: Todos los informes generados con `nsga2` son auditables de forma independiente mediante [`frioporturnos/verify_search.py`](../frioporturnos/verify_search.py).
+
+## Identidad aproximada y reproducción de auditoría
+
+Los finalistas se deduplican por configuración y acomodo con valores numéricos redondeados a seis decimales en las unidades de entrada; la firma ignora las claves de preferencia, pero distingue material y posiciones. Esta resolución es una convención de visualización, no una tolerancia mecánica certificada. El identificador exacto original se conserva para trazabilidad. El conteo de diseños distintos del registro sigue usando identidad exacta y puede diferir de la cantidad de alternativas mostradas.
+
+Para una comprobación más fuerte, el verificador CLI acepta `--replay`: vuelve a ejecutar cada búsqueda con la semilla y parámetros registrados y compara registros, historia y finalistas, además de reevaluar estos últimos. Consume de nuevo el presupuesto de cada método, no es prueba de realidad física y requiere la misma versión del programa, insumos y entorno numérico. Los informes antiguos o generados con otra versión pueden no reproducirse; sin `--replay` se comprueban finalistas y consistencia estructural disponible, no toda la evolución.

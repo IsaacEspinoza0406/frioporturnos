@@ -6,9 +6,19 @@ from frioporturnos.io import load_inputs
 from frioporturnos.catalogs import load_catalog
 from frioporturnos.search_space import Genome, SearchSpace, crossover
 from frioporturnos.optimization import FinalistArchive, Trial, SearchParameters, run_search
+from frioporturnos.optimization import physical_identity
+from copy import deepcopy
 from frioporturnos.optimize import load_context
 
 class AuditRegressionTests(unittest.TestCase):
+    def test_physical_identity_ignores_preferences_but_not_layout(self):
+        a = {"candidate": {"length": 1.0, "preferences": {"p": 0.1}},
+             "loaded": [{"id": "p", "origin_cm": [0.0, 0.0, 0.0]}]}
+        b = deepcopy(a)
+        b["candidate"]["preferences"]["p"] = 0.9
+        self.assertEqual(physical_identity(a), physical_identity(b))
+        b["loaded"][0]["origin_cm"][0] = 1
+        self.assertNotEqual(physical_identity(a), physical_identity(b))
     def test_pareto_never_fills_with_dominated_candidates(self):
         g = Genome((1.0,) * 9, ('a', 'a', 'a'))
         archive = FinalistArchive(use_pareto=True)

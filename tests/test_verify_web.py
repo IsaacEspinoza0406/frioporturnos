@@ -92,6 +92,13 @@ class WebReportTests(unittest.TestCase):
                 self.assertTrue(result["thermal_valid"])
                 self.assertLessEqual(result["loaded_mass_kg"], 65.5)
 
+    def test_replay_detects_altered_history(self):
+        doc = deepcopy(self.document)
+        self.assertTrue(verify_document(doc, replay=True)["evolution_replayed"])
+        doc["report"]["runs"][0]["history"][0]["mean_valid_fitness"] = 999
+        with self.assertRaisesRegex(InputError, "history"):
+            verify_document(doc, replay=True)
+
     def test_detect_changed_round_rank_and_budget(self):
         mutations = (
             (lambda doc: doc["scenario"]["packages"][0].update(priority=5), "no reproducen"),
