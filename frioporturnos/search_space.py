@@ -218,7 +218,7 @@ def crossover(first, second, space, rng):
     values = []
     for a, b in zip(first.reals, second.reals):
         alpha = rng.random()
-        values.append(alpha * a + (1 - alpha) * b)
+        values.append(a if a == b else alpha * a + (1 - alpha) * b)
     return space.repair(Genome(tuple(values), materials))
 
 

@@ -100,6 +100,8 @@ def main():
             report = run_search(context, args.method, params)
         else:
             report = compare_searches(context, args.seeds, params)
+        for run in report.get("runs", [report]):
+            run["capacity_model"] = context.thermal.capacity_model
         report["input_files"] = {"scenario": str(args.input), "climate": str(args.climate), "catalog": str(args.catalog)}
         target = Path(args.export)
         target.parent.mkdir(parents=True, exist_ok=True)

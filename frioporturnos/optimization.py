@@ -339,6 +339,7 @@ class FinalistArchive:
         self._limit = limit
         self._use_pareto = use_pareto
         self._seen_ids: set[str] = set()
+        self._seen_classic_genomes: set[tuple] = set()
         self._raw_top: list[Trial] = []
         self._niches: list[Trial] = []
         self._pareto_candidates: list[Trial] = []
@@ -347,6 +348,11 @@ class FinalistArchive:
         if trial.fitness is None or trial.identity is None or trial.identity in self._seen_ids:
             return
         self._seen_ids.add(trial.identity)
+        if self._space is None and not self._use_pareto:
+            key = (tuple(round(v, 10) for v in trial.genome.reals), trial.genome.materials)
+            if key in self._seen_classic_genomes:
+                return
+            self._seen_classic_genomes.add(key)
 
         if not self._use_pareto:
             if self._space is None or self._min_distance <= 0.0:
@@ -388,6 +394,10 @@ class FinalistArchive:
             return
 
         # Pareto-based archive for NSGA-II
+        if any(pareto_dominates(other, trial) for other in self._pareto_candidates):
+            return
+        self._pareto_candidates = [other for other in self._pareto_candidates
+                                   if not pareto_dominates(trial, other)]
         self._pareto_candidates.append(trial)
         fronts = fast_non_dominated_sort(self._pareto_candidates)
         candidate_ranks = {idx: r for r, front in enumerate(fronts) for idx in front}
@@ -428,7 +438,7 @@ class FinalistArchive:
         else:
             self.items = ordered_trials[:self._limit]
 
-        self._pareto_candidates = ordered_trials[:MAX_ARCHIVE_NICHES * 2]
+        # El frente completo debe conservarse para detectar dominancia futura.
 
 
 def _compute_violation_penalty(context: SearchContext, result: dict[str, Any] | None, physical_error: bool) -> float:
@@ -752,6 +762,7 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
     population: list[Trial] = []
     generation = 0
     best_global_fitness: float | None = None
+    best_observed_fitness: float | None = None
     stagnation_counter = 0
     nsga2_ranks: dict[int, int] = {}
     nsga2_crowding: dict[int, float] = {}
@@ -777,6 +788,8 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
                 child = (crossover(first, second, context.space, rng)
                          if rng.random() < parameters.crossover_probability else first)
                 child = mutate(child, context.space, rng, parameters.mutation_probability, parameters.mutation_scale)
+                if parameters.packing_policy == "bilevel":
+                    child = replace(child, reals=child.reals[:9] + context.space.bilevel_reals)
                 next_population.append(evaluate_one(child))
             population = next_population
         elif enhanced:
@@ -860,7 +873,11 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
                 nsga2_crowding.update(compute_crowding_distances(population, front))
 
         scores = [t.fitness for t in population if t.fitness is not None]
-        current_best_so_far = archive.items[0].fitness if archive.items else None
+        batch_scores = [row["fitness"] for row in log[before:] if row["fitness"] is not None]
+        if batch_scores:
+            batch_best = max(batch_scores)
+            best_observed_fitness = batch_best if best_observed_fitness is None else max(best_observed_fitness, batch_best)
+        current_best_so_far = best_observed_fitness
         if enhanced or nsga2:
             if current_best_so_far is not None and (
                 best_global_fitness is None or current_best_so_far > best_global_fitness + 1e-12

@@ -311,11 +311,12 @@ function renderComparison(){
  const comparison=!!view.report.runs;$('comparison-section').hidden=!comparison;$('common-history-section').hidden=!comparison;
  if(!comparison)return;
  const summary=view.report.summary;
- $('comparison-table').innerHTML=table(['Semilla','Método','Mejor aptitud','Evaluaciones','Válidos distintos'],summary.map(r=>[esc(r.seed),r.method==='genetic'?'AG':'Aleatoria',num(r.best_fitness,6),esc(r.evaluations),esc(r.distinct_valid_designs)]));
+ const pareto=view.report.runs.some(r=>r.parameters.algorithm_variant==='nsga2');
+ $('comparison-table').innerHTML=table(['Semilla','Método',pareto?'Aptitud del primer representante':'Mejor aptitud','Evaluaciones','Válidos distintos'],summary.map(r=>[esc(r.seed),r.method==='genetic'?'AG':'Aleatoria',num(r.best_fitness,6),esc(r.evaluations),esc(r.distinct_valid_designs)]));
  const winners=[];
  for(const seed of view.report.seeds){const rows=summary.filter(r=>r.seed===seed),a=rows.find(r=>r.method==='genetic')?.best_fitness,b=rows.find(r=>r.method==='random')?.best_fitness;
   winners.push(`Semilla ${seed}: ${a==null&&b==null?'sin soluciones':a==null?'gana aleatoria':b==null?'gana AG':a===b?'empate':a>b?'gana AG':'gana aleatoria'}`);}
- $('comparison-message').textContent=winners.join(' · ')+'. Cada método usa el mismo presupuesto, escenario, pesos y referencias.';
+ $('comparison-message').textContent=view.report.runs.some(r=>r.parameters.algorithm_variant==='nsga2') ? 'NSGA-II muestra compromisos entre objetivos; no existe un ganador universal. Ambos métodos usan el mismo presupuesto y escenario.' : winners.join(' · ')+'. Cada método usa el mismo presupuesto, escenario, pesos y referencias.';
 }
 const diagnosticGroups={
   hot:['Temperatura superior al límite','Revisa la temperatura inicial, los límites y el refrigerante disponible.'],
@@ -360,7 +361,7 @@ function renderNoSolutions(report){
 }
 function selectRun(){
  run=runs[Number($('run-selector').value)];selection='0';
- $('run-summary').textContent=run.finalists.length?(run.finalists.length===1?'1 diseño finalista.':`${run.finalists.length} diseños finalistas · mejor puntuación primero.`):'';
+ $('run-summary').textContent=run.finalists.length?(run.finalists.length===1?'1 diseño finalista.':`${run.finalists.length} diseños finalistas · ${run.parameters.algorithm_variant==='nsga2'?'alternativas no dominadas':'mejor puntuación primero'}.`):'';
  $('search-diagnostics').textContent=`${run.evaluations_performed} evaluaciones · ${run.valid_evaluations} válidas · ${run.distinct_valid_designs} diseños válidos distintos. ${run.message}${view.elapsed_seconds!=null?' Duración: '+num(view.elapsed_seconds,2)+' s.':''}`;
  const f=run.fitness_settings;
  $('fitness-description').textContent=`Aptitud = ${f.completeness_weight} × completitud/100 − ${f.cost_weight} × costo/${f.cost_reference_mxn} MXN − ${f.mass_weight} × masa/${f.mass_reference_kg} kg. Modelo académico; mayor aptitud es mejor.`;
@@ -375,7 +376,7 @@ function selectRun(){
   : `Búsqueda aleatoria: presupuesto ${p.budget} evaluaciones. Genera y evalúa candidatos aleatorios sin selección por torneo, cruce, mutación ni elitismo. Historial registrado: ${run.history.length} lotes.`;
  $('algorithm-details').textContent=`Entradas fijas: pedidos, ruta, vehículo, catálogo y perfil climático. Representación de cada candidato: ${genes.length} valores reales (9 físicos + ${Math.max(0,genes.length-9)} claves de pedido) y 3 identificadores de material. ${searchDescription}`;
  $('finalists').innerHTML=table(['Diseño','Puntuación','Costo (MXN)','Masa al salir / límite (kg)','Largo × ancho × alto (cm)','Compartimentos con pedidos','Cumplimiento según prioridad','Pedidos que cumplen / total'],run.finalists.map((f,i)=>{const e=f.evaluation;const c=e.candidate;const occupied=[...new Set(e.loaded.map(item=>item.compartment))].sort().map(n=>`C${n}`).join(' y ')||'Ninguno';return [
-   `<button type="button" data-finalist="${i}">${i===0?'Mejor encontrado':`Finalista ${f.rank}`}</button>`,num(f.fitness,4),num(e.accounting.cost_mxn),`${num(e.loaded_mass_kg,2)} / ${num(view.scenario?.vehicle?.max_loaded_mass_kg,2)}`,`${num(c.exterior.length,1)} × ${num(c.exterior.width,1)} × ${num(c.exterior.height,1)}`,occupied,num(e.thermal_weighted_completeness_pct)+' %',`${e.completed_count} de ${e.requested_count}`];}));
+   `<button type="button" data-finalist="${i}">${i===0&&run.parameters.algorithm_variant!=='nsga2'?'Mejor encontrado':`Finalista ${f.rank}`}</button>`,num(f.fitness,4),num(e.accounting.cost_mxn),`${num(e.loaded_mass_kg,2)} / ${num(view.scenario?.vehicle?.max_loaded_mass_kg,2)}`,`${num(c.exterior.length,1)} × ${num(c.exterior.width,1)} × ${num(c.exterior.height,1)}`,occupied,num(e.thermal_weighted_completeness_pct)+' %',`${e.completed_count} de ${e.requested_count}`];}));
  document.querySelectorAll('[data-finalist]').forEach(button=>button.addEventListener('click',()=>{$('design-selector').value=button.dataset.finalist;selectDesign();}));
  renderNoSolutions(run);
  const entries=run.finalists.map((f,i)=>[i,`Finalista ${f.rank} · válido`]);if(view.reference)entries.push(['reference','Diseño inicial · '+(view.reference.design_valid?'válido':'inválido')]);

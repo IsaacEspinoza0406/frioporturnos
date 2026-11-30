@@ -108,6 +108,18 @@ def _verify_recorded_search(report, request, *, context=None):
                     for rank, (f, row) in enumerate(zip(finalists, expected), 1))):
             raise InputError("Los finalistas no corresponden con los mejores diseños del registro")
     if len(runs) == 2:
+        expected_summary = []
+        for run in runs:
+            best = run["finalists"][0] if run["finalists"] else None
+            expected_summary.append({"seed": run["parameters"]["seed"], "method": run["method"],
+                "evaluations": run["evaluations_performed"], "valid_evaluations": run["valid_evaluations"],
+                "distinct_valid_designs": run["distinct_valid_designs"],
+                "best_fitness": best["fitness"] if best else None,
+                "best_cost_mxn": best["evaluation"]["accounting"]["cost_mxn"] if best else None,
+                "best_mass_kg": best["evaluation"]["loaded_mass_kg"] if best else None,
+                "best_completeness_pct": best["evaluation"]["thermal_weighted_completeness_pct"] if best else None})
+        if report.get("summary") != expected_summary:
+            raise InputError("El resumen no corresponde con los finalistas registrados")
         size = min(request["population"], budget)
         if ([row["genome"] for row in runs[0]["evaluation_log"][:size]] !=
                 [row["genome"] for row in runs[1]["evaluation_log"][:size]]):
@@ -118,7 +130,12 @@ def verify_document(document):
     """Audita informes CLI previos y descargas de rondas web personalizadas."""
     if document.get("scenario_id") != "custom":
         files = document["input_files"]
-        context = load_context(files["scenario"], files["climate"], files["catalog"])
+        runs = document.get("runs", [document])
+        models = {run.get("capacity_model", "fixed") for run in runs}
+        if len(models) != 1:
+            raise InputError("Modelos térmicos inconsistentes en el informe")
+        context = load_context(files["scenario"], files["climate"], files["catalog"],
+                               capacity_model=models.pop())
         return verify_report(document, context)
 
     # La descarga no se usa como fuente de rutas ni para modificar catálogo/clima.

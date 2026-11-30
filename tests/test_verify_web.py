@@ -97,6 +97,7 @@ class WebReportTests(unittest.TestCase):
             (lambda doc: doc["scenario"]["packages"][0].update(priority=5), "no reproducen"),
             (lambda doc: doc["report"]["runs"][0]["finalists"][0].update(rank=2), "mejores diseños"),
             (lambda doc: doc["report"]["runs"][0].update(evaluations_performed=4), "evaluaciones solicitadas"),
+            (lambda doc: doc["report"]["summary"][1].update(best_fitness=999), "resumen"),
         )
         for mutate, expected in mutations:
             with self.subTest(expected=expected):
