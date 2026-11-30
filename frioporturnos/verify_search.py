@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from .evaluation import InputError, InvalidDesign
-from .optimization import FinalistArchive, Trial, evaluate_genome
+from .optimization import FinalistArchive, Trial, SearchParameters, evaluate_genome, run_search
 from .optimize import load_context
 from .search_space import Genome
 
@@ -94,6 +94,7 @@ def _verify_recorded_search(report, request, *, context=None):
                     row["constraints"],
                     row["design_id"],
                     objectives=objectives,
+                    physical_id=row.get("physical_id"),
                 )
             )
         expected = archive.items
@@ -108,18 +109,39 @@ def _verify_recorded_search(report, request, *, context=None):
                     for rank, (f, row) in enumerate(zip(finalists, expected), 1))):
             raise InputError("Los finalistas no corresponden con los mejores diseños del registro")
     if len(runs) == 2:
+        expected_summary = []
+        for run in runs:
+            best = run["finalists"][0] if run["finalists"] else None
+            expected_summary.append({"seed": run["parameters"]["seed"], "method": run["method"],
+                "evaluations": run["evaluations_performed"], "valid_evaluations": run["valid_evaluations"],
+                "distinct_valid_designs": run["distinct_valid_designs"],
+                "best_fitness": best["fitness"] if best else None,
+                "best_cost_mxn": best["evaluation"]["accounting"]["cost_mxn"] if best else None,
+                "best_mass_kg": best["evaluation"]["loaded_mass_kg"] if best else None,
+                "best_completeness_pct": best["evaluation"]["thermal_weighted_completeness_pct"] if best else None})
+        if report.get("summary") != expected_summary:
+            raise InputError("El resumen no corresponde con los finalistas registrados")
         size = min(request["population"], budget)
         if ([row["genome"] for row in runs[0]["evaluation_log"][:size]] !=
                 [row["genome"] for row in runs[1]["evaluation_log"][:size]]):
             raise InputError("Los métodos no comparten la población inicial")
 
 
-def verify_document(document):
+def verify_document(document, *, replay=False):
     """Audita informes CLI previos y descargas de rondas web personalizadas."""
     if document.get("scenario_id") != "custom":
         files = document["input_files"]
-        context = load_context(files["scenario"], files["climate"], files["catalog"])
-        return verify_report(document, context)
+        runs = document.get("runs", [document])
+        models = {run.get("capacity_model", "fixed") for run in runs}
+        if len(models) != 1:
+            raise InputError("Modelos térmicos inconsistentes en el informe")
+        context = load_context(files["scenario"], files["climate"], files["catalog"],
+                               capacity_model=models.pop())
+        audit = verify_report(document, context)
+        if replay:
+            replay_recorded_search(document, context)
+            audit["evolution_replayed"] = True
+        return audit
 
     # La descarga no se usa como fuente de rutas ni para modificar catálogo/clima.
     from .custom_scenarios import build_custom_context, round_view
@@ -137,7 +159,22 @@ def verify_document(document):
     if report["context_fingerprint"] != context.fingerprint:
         raise InputError("La huella del informe no corresponde con la ronda descargada")
     _verify_recorded_search(report, prepared.request, context=context)
-    return verify_report(report, context)
+    audit = verify_report(report, context)
+    if replay:
+        replay_recorded_search(report, context)
+        audit["evolution_replayed"] = True
+    return audit
+
+
+def replay_recorded_search(report, context):
+    """Repite la búsqueda; requiere misma versión de código y entorno numérico."""
+    for recorded in report.get("runs", [report]):
+        params = SearchParameters(**recorded["parameters"])
+        actual = run_search(context, recorded["method"], params)
+        for key in ("evaluation_log", "history", "finalists", "valid_evaluations",
+                    "invalid_evaluations", "duplicate_genome_evaluations", "constraint_counts"):
+            if _json_shape(actual[key]) != _json_shape(recorded[key]):
+                raise InputError(f"La búsqueda reproducida difiere en {key}; revise versión o informe")
 
 
 def main():
@@ -146,10 +183,11 @@ def main():
     parser = argparse.ArgumentParser(description="Verificar finalistas de un informe CLI o de una ronda web")
     parser.add_argument("report")
     parser.add_argument("--export", required=True)
+    parser.add_argument("--replay", action="store_true", help="Repetir las búsquedas completas además de reevaluar finalistas")
     args = parser.parse_args()
     try:
         report = json.loads(Path(args.report).read_text(encoding="utf-8"))
-        result = verify_document(report)
+        result = verify_document(report, replay=args.replay)
         target = Path(args.export)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

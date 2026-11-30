@@ -186,7 +186,7 @@ const roundEditor = (() => {
     const suggested=config?.recommended_enhanced_budget||500;
     hint.textContent=enhanced
       ? `Modo mejorado activo: usa cruce SBX, torneo sin reemplazo, mutación reflexiva adaptativa, ranking de factibilidad y archivo diverso. Se sugieren al menos ${suggested} evaluaciones.`
-      : 'Modo clásico activo: conserva los operadores exactos de Fase 3 para reproducir informes históricos.';
+      : select.value==='nsga2' ? 'Modo NSGA-II: busca compromisos entre cumplimiento, costo y masa; no existe un ganador universal.' : 'Modo clásico activo: conserva los operadores de Fase 3.';
     applyBtn.hidden=!enhanced || Number($id('custom-budget').value)>=suggested;
   }
   function applyDraft(draft) {

@@ -159,6 +159,21 @@ def design_identity(result):
     return digest({"configuration": configuration, "layout": layout})
 
 
+def physical_identity(result):
+    """Firma aproximada de ingeniería: 0.000001 en unidades de entrada y acomodo."""
+    def rounded(value):
+        if isinstance(value, float):
+            return round(value, 6)
+        if isinstance(value, dict):
+            return {k: rounded(v) for k, v in value.items()}
+        if isinstance(value, (tuple, list)):
+            return [rounded(v) for v in value]
+        return value
+    configuration = {k: v for k, v in result["candidate"].items() if k != "preferences"}
+    return digest(rounded({"configuration": configuration,
+                           "layout": sorted(result["loaded"], key=lambda p: p["id"])}))
+
+
 @dataclass
 class Trial:
     genome: object
@@ -169,6 +184,7 @@ class Trial:
     identity: str | None
     violation_penalty: float | None = None
     objectives: tuple[float, float, float] | None = None
+    physical_id: str | None = None
 
     def rank(self):
         return (self.fitness is not None, self.fitness if self.fitness is not None else 0)
@@ -339,6 +355,8 @@ class FinalistArchive:
         self._limit = limit
         self._use_pareto = use_pareto
         self._seen_ids: set[str] = set()
+        self._seen_physical: set[str] = set()
+        self._seen_classic_genomes: set[tuple] = set()
         self._raw_top: list[Trial] = []
         self._niches: list[Trial] = []
         self._pareto_candidates: list[Trial] = []
@@ -347,6 +365,15 @@ class FinalistArchive:
         if trial.fitness is None or trial.identity is None or trial.identity in self._seen_ids:
             return
         self._seen_ids.add(trial.identity)
+        if trial.physical_id is not None:
+            if trial.physical_id in self._seen_physical:
+                return
+            self._seen_physical.add(trial.physical_id)
+        if self._space is None and not self._use_pareto:
+            key = (tuple(round(v, 10) for v in trial.genome.reals), trial.genome.materials)
+            if key in self._seen_classic_genomes:
+                return
+            self._seen_classic_genomes.add(key)
 
         if not self._use_pareto:
             if self._space is None or self._min_distance <= 0.0:
@@ -388,17 +415,17 @@ class FinalistArchive:
             return
 
         # Pareto-based archive for NSGA-II
+        if any(pareto_dominates(other, trial) for other in self._pareto_candidates):
+            return
+        self._pareto_candidates = [other for other in self._pareto_candidates
+                                   if not pareto_dominates(trial, other)]
         self._pareto_candidates.append(trial)
-        fronts = fast_non_dominated_sort(self._pareto_candidates)
-        candidate_ranks = {idx: r for r, front in enumerate(fronts) for idx in front}
-        crowd_dist: dict[int, float] = {}
-        for front in fronts:
-            crowd_dist.update(compute_crowding_distances(self._pareto_candidates, front))
+        # La estructura ya contiene exclusivamente el frente no dominado.
+        crowd_dist = compute_crowding_distances(self._pareto_candidates, range(len(self._pareto_candidates)))
 
         ordered_indices = sorted(
             range(len(self._pareto_candidates)),
             key=lambda idx: (
-                candidate_ranks[idx],
                 -crowd_dist.get(idx, 0.0),
                 -float(self._pareto_candidates[idx].fitness or 0.0),
                 self._pareto_candidates[idx].evaluation,
@@ -428,7 +455,7 @@ class FinalistArchive:
         else:
             self.items = ordered_trials[:self._limit]
 
-        self._pareto_candidates = ordered_trials[:MAX_ARCHIVE_NICHES * 2]
+        # El frente completo debe conservarse para detectar dominancia futura.
 
 
 def _compute_violation_penalty(context: SearchContext, result: dict[str, Any] | None, physical_error: bool) -> float:
@@ -499,6 +526,7 @@ def evaluate_genome(
         design_identity(result) if score is not None else None,
         penalty,
         objectives,
+        physical_identity(result) if score is not None else None,
     )
 
 
@@ -737,6 +765,7 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
         result = trial.result
         log.append({"evaluation": trial.evaluation, "genome": asdict(genome),
                     "generation": generation,
+                    "physical_id": trial.physical_id,
                     "duplicate_genome": duplicate, "valid": trial.fitness is not None,
                     "fitness": trial.fitness, "design_id": trial.identity, "constraints": trial.constraints,
                     "evaluated_configuration": result["candidate"] if result else None,
@@ -752,6 +781,7 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
     population: list[Trial] = []
     generation = 0
     best_global_fitness: float | None = None
+    best_observed_fitness: float | None = None
     stagnation_counter = 0
     nsga2_ranks: dict[int, int] = {}
     nsga2_crowding: dict[int, float] = {}
@@ -777,6 +807,8 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
                 child = (crossover(first, second, context.space, rng)
                          if rng.random() < parameters.crossover_probability else first)
                 child = mutate(child, context.space, rng, parameters.mutation_probability, parameters.mutation_scale)
+                if parameters.packing_policy == "bilevel":
+                    child = replace(child, reals=child.reals[:9] + context.space.bilevel_reals)
                 next_population.append(evaluate_one(child))
             population = next_population
         elif enhanced:
@@ -860,7 +892,11 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
                 nsga2_crowding.update(compute_crowding_distances(population, front))
 
         scores = [t.fitness for t in population if t.fitness is not None]
-        current_best_so_far = archive.items[0].fitness if archive.items else None
+        batch_scores = [row["fitness"] for row in log[before:] if row["fitness"] is not None]
+        if batch_scores:
+            batch_best = max(batch_scores)
+            best_observed_fitness = batch_best if best_observed_fitness is None else max(best_observed_fitness, batch_best)
+        current_best_so_far = best_observed_fitness
         if enhanced or nsga2:
             if current_best_so_far is not None and (
                 best_global_fitness is None or current_best_so_far > best_global_fitness + 1e-12
