@@ -123,6 +123,7 @@ async function openSaved(id, navigate=true){
    showView(data);
    $('scenario').value=data.scenario_id;scenarioChanged();$('climate').value=data.climate_id;inputContext();
    $('seed').value=data.default_seed;$('population').value=run.parameters.population_size;$('budget').value=run.parameters.budget;
+   if($('algorithm-variant')) $('algorithm-variant').value=run.parameters.algorithm_variant||'classic';
    jobStatus('Resultado guardado abierto. Ejecutar iniciará una búsqueda nueva con los campos seleccionados.','preset');
    if(navigate) setPanel('results',true);
  }catch(e){error(e.message);}finally{setBusy(false);}
@@ -130,7 +131,8 @@ async function openSaved(id, navigate=true){
 function execute(action){
  if(busy||!$('run-form').reportValidity())return;
  return startJob({scenario:$('scenario').value,climate:$('climate').value,seed:Number($('seed').value),
-   population:Number($('population').value),budget:Number($('budget').value),action},'preset');
+   population:Number($('population').value),budget:Number($('budget').value),
+   algorithm_variant:$('algorithm-variant')?.value||'classic',action},'preset');
 }
 function monitorError(message=''){
  $('job-monitor-error').textContent=message;
@@ -359,8 +361,11 @@ function selectRun(){
  const f=run.fitness_settings;
  $('fitness-description').textContent=`Aptitud = ${f.completeness_weight} × completitud/100 − ${f.cost_weight} × costo/${f.cost_reference_mxn} MXN − ${f.mass_weight} × masa/${f.mass_reference_kg} kg. Modelo académico; mayor aptitud es mejor.`;
  const p=run.parameters, genes=run.search_space?.real_gene_names||[];
+ const variant=p.algorithm_variant==='enhanced'
+  ? `variante mejorada (SBX η=${p.sbx_eta}, torneo sin reemplazo, mutación reflexiva adaptativa hasta ${p.min_mutation_scale}, diversidad ${p.diversity_min_distance}, estancamiento ${p.stagnation_generations} gen.)`
+  : 'variante clásica (Fase 3)';
  const searchDescription=run.method==='genetic'
-  ? `Algoritmo genético: población ${p.population_size}, presupuesto ${p.budget}, torneo ${p.tournament_size}, cruce ${num(100*p.crossover_probability,0)} %, mutación ${num(100*p.mutation_probability,0)} %, escala ${p.mutation_scale}, élites ${p.elite_count}. Flujo: población inicial → evaluación y restricciones → selección por torneo → cruce → mutación → elitismo → archivo de finalistas. ${p.budget<=p.population_size?'El presupuesto no supera la población inicial: no se evalúan descendientes y no puede observarse evolución por cruce y mutación.':`Historial registrado: ${run.history.length} generaciones; consulta la gráfica inferior.`}`
+  ? `Algoritmo genético (${variant}): población ${p.population_size}, presupuesto ${p.budget}, torneo ${p.tournament_size}, cruce ${num(100*p.crossover_probability,0)} %, mutación ${num(100*p.mutation_probability,0)} %, escala ${p.mutation_scale}, élites ${p.elite_count}. Flujo: población inicial → evaluación y restricciones → selección por torneo → cruce → mutación → elitismo → archivo de finalistas. ${p.budget<=p.population_size?'El presupuesto no supera la población inicial: no se evalúan descendientes y no puede observarse evolución por cruce y mutación.':`Historial registrado: ${run.history.length} generaciones; consulta la gráfica inferior.`}`
   : `Búsqueda aleatoria: presupuesto ${p.budget} evaluaciones. Genera y evalúa candidatos aleatorios sin selección por torneo, cruce, mutación ni elitismo. Historial registrado: ${run.history.length} lotes.`;
  $('algorithm-details').textContent=`Entradas fijas: pedidos, ruta, vehículo, catálogo y perfil climático. Representación de cada candidato: ${genes.length} valores reales (9 físicos + ${Math.max(0,genes.length-9)} claves de pedido) y 3 identificadores de material. ${searchDescription}`;
  $('finalists').innerHTML=table(['Diseño','Puntuación','Costo (MXN)','Masa al salir / límite (kg)','Largo × ancho × alto (cm)','Compartimentos con pedidos','Cumplimiento según prioridad','Pedidos que cumplen / total'],run.finalists.map((f,i)=>{const e=f.evaluation;const c=e.candidate;const occupied=[...new Set(e.loaded.map(item=>item.compartment))].sort().map(n=>`C${n}`).join(' y ')||'Ninguno';return [
@@ -522,6 +527,7 @@ async function init(){try{
  $('show-base-climate').addEventListener('click',()=>selectClimateResult('base'));
  $('show-repeat-climate').addEventListener('click',()=>selectClimateResult('repeat'));
  options=await api('/api/options');setOptions('scenario',options.scenarios.map(s=>[s.id,s.label]),'demo');scenarioChanged();
+ setOptions('algorithm-variant',(options.algorithm_variants||[{id:'classic',label:'Clásico · Fase 3'},{id:'enhanced',label:'Mejorado · SBX y diversidad'}]).map(v=>[v.id,v.label]),'classic');
  for(const saved of options.saved){const b=document.createElement('button');b.type='button';b.textContent=saved.label;b.addEventListener('click',()=>openSaved(saved.id));$('saved-buttons').append(b);}
  $('scenario').addEventListener('change',scenarioChanged);$('climate').addEventListener('change',inputContext);
  $('run-form').addEventListener('submit',e=>{e.preventDefault();execute('genetic');});$('compare-button').addEventListener('click',()=>execute('compare'));

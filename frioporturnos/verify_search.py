@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from .evaluation import InputError, InvalidDesign
-from .optimization import evaluate_genome
+from .optimization import FinalistArchive, Trial, evaluate_genome
 from .optimize import load_context
 from .search_space import Genome
 
@@ -41,7 +41,7 @@ def _json_shape(data):
     return json.loads(json.dumps(data, allow_nan=False, default=lambda value: value.isoformat()))
 
 
-def _verify_recorded_search(report, request):
+def _verify_recorded_search(report, request, *, context=None):
     expected_methods = ["genetic", "random"] if request["action"] == "compare" else ["genetic"]
     runs = report.get("runs", [report])
     if [run["method"] for run in runs] != expected_methods:
@@ -55,22 +55,36 @@ def _verify_recorded_search(report, request):
         log = run["evaluation_log"]
         if ((params["seed"], params["population_size"], params["budget"]) !=
                 (request["seed"], request["population"], budget) or
+                params.get("algorithm_variant", "classic") != request.get("algorithm_variant", "classic") or
                 run["evaluations_performed"] != budget or len(log) != budget or
                 any(row["evaluation"] != i for i, row in enumerate(log, 1))):
             raise InputError("El registro no coincide con las evaluaciones solicitadas")
         valid = [row for row in log if row["valid"]]
         if run["valid_evaluations"] != len(valid) or run["invalid_evaluations"] != budget - len(valid):
             raise InputError("Conteos de evaluaciones válidas e inválidas inconsistentes")
-        best = {}
-        for row in sorted(valid, key=lambda item: (-item["fitness"], item["evaluation"])):
-            best.setdefault(row["design_id"], row)
-        expected = list(best.values())[:3]
+        variant = params.get("algorithm_variant", "classic")
+        if variant == "enhanced" and context is None:
+            raise InputError("Se requiere contexto de búsqueda para verificar la variante mejorada")
+        archive = FinalistArchive(
+            space=context.space if variant == "enhanced" else None,
+            min_distance=params.get("diversity_min_distance", 0.08) if variant == "enhanced" else 0.0,
+        )
+        distinct_ids = set()
+        for row in valid:
+            distinct_ids.add(row["design_id"])
+            raw_genome = row["genome"]
+            genome = Genome(tuple(raw_genome["reals"]), tuple(raw_genome["materials"]))
+            archive.offer(
+                Trial(genome, row["evaluation"], row["fitness"], None, row["constraints"], row["design_id"])
+            )
+        expected = archive.items
         finalists = run["finalists"]
         if (len(finalists) != len(expected) or
-                run["distinct_valid_designs"] != len(best) or
+                run["distinct_valid_designs"] != len(distinct_ids) or
                 run["missing_finalists"] != 3 - len(expected) or
                 any((f["rank"], f["design_id"], f["found_at_evaluation"], f["fitness"], f["genome"]) !=
-                    (rank, row["design_id"], row["evaluation"], row["fitness"], row["genome"])
+                    (rank, row.identity, row.evaluation, row.fitness,
+                     {"reals": list(row.genome.reals), "materials": list(row.genome.materials)})
                     for rank, (f, row) in enumerate(zip(finalists, expected), 1))):
             raise InputError("Los finalistas no corresponden con los mejores diseños del registro")
     if len(runs) == 2:
@@ -102,7 +116,7 @@ def verify_document(document):
     report = document["report"]
     if report["context_fingerprint"] != context.fingerprint:
         raise InputError("La huella del informe no corresponde con la ronda descargada")
-    _verify_recorded_search(report, prepared.request)
+    _verify_recorded_search(report, prepared.request, context=context)
     return verify_report(report, context)
 
 

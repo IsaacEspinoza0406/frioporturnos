@@ -129,3 +129,34 @@ Estos experimentos no demuestran superioridad general ni que se encontró el
 óptimo global. La calidad térmica sigue dependiendo del modelo académico de
 Fase 2. La Fase 4 podrá representar el acomodo, las curvas y la evolución sin
 cambiar lo evaluado en estos informes. Esa interfaz no se implementa aquí.
+
+## Variante evolutiva mejorada (`enhanced`)
+
+Para mitigar las patologías de muestreo del algoritmo genético clásico (convergencia prematura, clones en el archivo de finalistas, pérdida de factibilidad ante límites estrictos y desacoplamiento de genes correlacionados), el sistema introduce la variante evolutiva opcional `enhanced`. La variante `classic` permanece como predeterminada, preservando la reproducibilidad bit a bit de los informes históricos de Fase 3 y 4.
+
+### 1. Operadores de recombinación y selección
+- **Cruce SBX (*Simulated Binary Crossover*):** Con probabilidad $p_c = 0.90$ y parámetro de distribución $\eta = 2.0$, simula la distribución de probabilidad de recombinación de un cruce monomodal en variables continuas.
+- **Co-adaptación de espesores y materiales:** El espesor de pared y puertas hereda el valor del padre del cual provino el material categórico, evitando recortar arbitrariamente espesores con intervalos incompatibles entre materiales disímiles.
+- **Mezcla simplex de refrigerante:** La masa total y la fracción de refrigerante se mapean a un simplex continuo $[m_1, m_2]$ con cota superior $m_1 + m_2 \le M_{\max}$. El cruce opera en este simplex decodificado y normaliza el resultado, garantizando conservación estricta de la restricción física sin penalización destructiva.
+- **Torneo sin reemplazo:** La selección por torneo ($k=3$) extrae candidatos sin reemplazo durante la ronda de emparejamiento. Si la población contiene al menos dos individuos con genotipo disímil, el algoritmo prohíbe el auto-emparejamiento ($P_1 \neq P_2$), eliminando la pérdida de diversidad por clonación inadvertida durante el cruce.
+
+### 2. Mutación adaptativa y reflexión de fronteras
+- **Reflexión en límites de caja:** Cuando la perturbación gaussiana supera los límites $[l_i, u_i]$, el valor no se trunca artificialmente en la frontera; se refleja hacia el interior del intervalo admisible ($x' = 2u - x$ o $x' = 2l - x$), evitando la acumulación de densidad probabilística en los bordes del espacio de diseño.
+- **Escalado adaptativo por estancamiento:** La escala de desviación estándar $\sigma_g = \sigma_0 \cdot s(g)$ decae exponencialmente según las generaciones consecutivas sin mejora global en la mejor aptitud:
+  $$s(g) = s_{\min} + (1 - s_{\min})\exp\left(-\frac{g_{\text{estancado}}}{\tau}\right)$$
+  con $\sigma_0 = 0.10 \cdot (u_i - l_i)$, $s_{\min} = 0.25$ y $\tau = 5$ generaciones. Esto transiciona dinámicamente la búsqueda desde exploración amplia hacia refinamiento local (*fine-tuning*).
+
+### 3. Gradiente de factibilidad ante escasez de válidos
+- Cuando una generación no posee individuos físicamente válidos (frecuente en escenarios con vehículos restrictivos o refrigerante escaso), el algoritmo clásico clasifica a todos con aptitud nula (`null`) y realiza una deriva aleatoria no informada.
+- La variante `enhanced` asigna un rango de selección negativo proporcional a la suma de violaciones de temperatura y exceso volumétrico:
+  $$F_{\text{inviable}} = -\sum_{p \in \text{paquetes}} \max(0, T_p - T_{\max, p}) - \lambda_{\text{geom}} \Delta V$$
+  Esto induce una presión de selección direccionada hacia la frontera del espacio factible, permitiendo recuperar poblaciones viables donde el algoritmo clásico colapsa.
+
+### 4. Archivo finalista con nichos de diversidad fenotípica
+- El archivo de finalistas (`FinalistArchive`) descarta soluciones redundantes mediante una distancia euclidiana métrica normalizada en el espacio fenotípico (dimensiones normalizadas, espesores y masas relativas de refrigerante):
+  $$d(A, B) = \frac{1}{\sqrt{D}} \left\| \hat{x}_A - \hat{x}_B \right\|_2$$
+- Un candidato válido sólo ingresa al archivo si $d(A, B) \ge d_{\min} = 0.08$ respecto a todos los miembros existentes con aptitud superior o igual, o si su aptitud supera la del miembro más cercano en el nicho. Esto garantiza que los finalistas reportados ofrezcan alternativas de ingeniería genuinamente diferenciadas y no variantes idénticas a escala milimétrica.
+
+### 5. Presupuesto sugerido y activación
+- CLI: `--variant enhanced --evaluations 500` en [`frioporturnos/optimize.py`](../frioporturnos/optimize.py).
+- API Web / Editor: Parámetro `"algorithm_variant": "enhanced"` en la solicitud JSON enviada a `/api/solve`. Se expone el botón de presupuesto sugerido (500 evaluaciones) en la interfaz gráfica.

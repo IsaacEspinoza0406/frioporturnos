@@ -9,7 +9,7 @@ from .catalogs import DEFAULT_CATALOG, load_catalog
 from .climate import ClimateProfile
 from .evaluation import InputError, InvalidDesign
 from .io import load_inputs, load_thermal_settings
-from .optimization import FitnessSettings, SearchContext, SearchParameters, compare_searches, run_search
+from .optimization import ALGORITHM_VARIANTS, FitnessSettings, SearchContext, SearchParameters, compare_searches, run_search
 
 
 def load_context(input_path, climate_path, catalog_path=DEFAULT_CATALOG):
@@ -25,7 +25,8 @@ def load_context(input_path, climate_path, catalog_path=DEFAULT_CATALOG):
 
 
 def print_report(report):
-    print(f"{report['method']} | semilla {report['parameters']['seed']} | "
+    variant = report["parameters"].get("algorithm_variant", "classic")
+    print(f"{report['method']} ({variant}) | semilla {report['parameters']['seed']} | "
           f"evaluaciones {report['evaluations_performed']} | válidas {report['valid_evaluations']} | "
           f"válidos distintos {report['distinct_valid_designs']}")
     print(report["message"])
@@ -59,12 +60,25 @@ def main():
     parser.add_argument("--crossover", type=float, default=0.9)
     parser.add_argument("--mutation", type=float, default=0.2)
     parser.add_argument("--mutation-scale", type=float, default=0.1)
+    parser.add_argument("--variant", choices=ALGORITHM_VARIANTS, default="classic",
+                        help="Variante del algoritmo genético: classic (Fase 3) o enhanced (SBX y diversidad)")
+    parser.add_argument("--sbx-eta", type=float, default=3.0)
+    parser.add_argument("--min-mutation-scale", type=float, default=0.02)
+    parser.add_argument("--diversity-distance", type=float, default=0.08)
+    parser.add_argument("--stagnation-generations", type=int, default=10)
     parser.add_argument("--export", required=True, help="Informe JSON con curvas de hasta tres finalistas por corrida")
     args = parser.parse_args()
     try:
         context = load_context(args.input, args.climate, args.catalog)
-        params = SearchParameters(args.seed, args.population, args.budget, args.elites, args.tournament,
-                                  args.crossover, args.mutation, args.mutation_scale)
+        params = SearchParameters(
+            args.seed, args.population, args.budget, args.elites, args.tournament,
+            args.crossover, args.mutation, args.mutation_scale,
+            algorithm_variant=args.variant,
+            sbx_eta=args.sbx_eta,
+            min_mutation_scale=args.min_mutation_scale,
+            diversity_min_distance=args.diversity_distance,
+            stagnation_generations=args.stagnation_generations,
+        )
         if args.mode == "run":
             report = run_search(context, args.method, params)
         else:

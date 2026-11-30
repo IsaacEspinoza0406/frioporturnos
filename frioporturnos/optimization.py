@@ -7,11 +7,25 @@ from collections import Counter
 from copy import deepcopy
 from dataclasses import asdict, dataclass, replace
 from statistics import fmean
+from typing import Any, Callable, Literal, Sequence
 
 from .catalogs import find, load_catalog
 from .evaluation import InputError, InvalidDesign, finite_number, positive, validate_round
-from .search_space import SearchSpace, crossover, mutate
+from .search_space import (
+    Genome,
+    SearchSpace,
+    configuration_distance,
+    crossover,
+    mutate,
+    mutate_enhanced,
+    sbx_crossover,
+)
 from .thermal import ThermalSettings, evaluate_complete
+
+ALGORITHM_VARIANTS = ("classic", "enhanced")
+AlgorithmVariant = Literal["classic", "enhanced"]
+MAX_ARCHIVE_NICHES = 12
+MAX_DUPLICATE_RETRIES = 4
 
 
 def digest(value):
@@ -69,20 +83,34 @@ class SearchParameters:
     crossover_probability: float = 0.9
     mutation_probability: float = 0.2
     mutation_scale: float = 0.1
+    algorithm_variant: str = "classic"
+    sbx_eta: float = 3.0
+    min_mutation_scale: float = 0.02
+    diversity_min_distance: float = 0.08
+    stagnation_generations: int = 10
 
     def validate(self):
-        for key in ("seed", "population_size", "budget", "elite_count", "tournament_size"):
+        for key in ("seed", "population_size", "budget", "elite_count", "tournament_size", "stagnation_generations"):
             if isinstance(getattr(self, key), bool) or not isinstance(getattr(self, key), int):
                 raise InputError(f"{key} debe ser entero")
         if self.population_size < 2 or self.budget < 1 or self.tournament_size < 1:
             raise InputError("Se requiere población >= 2, presupuesto >= 1 y torneo >= 1")
         if not 0 <= self.elite_count < self.population_size:
             raise InputError("Elitismo debe estar entre cero y población menos uno")
+        if self.stagnation_generations < 0:
+            raise InputError("stagnation_generations debe ser no negativo")
         for p in (self.crossover_probability, self.mutation_probability):
             positive([p], "Probabilidad", allow_zero=True)
             if p > 1:
                 raise InputError("Probabilidad fuera de [0,1]")
         positive([self.mutation_scale], "Escala de mutación")
+        if self.algorithm_variant not in ALGORITHM_VARIANTS:
+            raise InputError(f"Variante de algoritmo desconocida: {self.algorithm_variant}")
+        positive([self.sbx_eta], "sbx_eta")
+        positive([self.min_mutation_scale], "Escala mínima de mutación")
+        positive([self.diversity_min_distance], "Distancia mínima de diversidad", allow_zero=True)
+        if self.diversity_min_distance > 1:
+            raise InputError("Distancia mínima de diversidad fuera de [0,1]")
 
 
 class SearchContext:
@@ -131,29 +159,112 @@ class Trial:
     result: dict | None
     constraints: list
     identity: str | None
+    violation_penalty: float | None = None
 
     def rank(self):
         return (self.fitness is not None, self.fitness if self.fitness is not None else 0)
 
+    def selection_rank(self, shared_fitness: float | None = None) -> tuple[bool, float]:
+        """Rank feasible trials strictly above infeasible ones, using violation gradient when available."""
+        if self.fitness is not None:
+            return (True, shared_fitness if shared_fitness is not None else float(self.fitness))
+        if self.violation_penalty is not None:
+            return (False, -float(self.violation_penalty))
+        return (False, 0.0)
+
 
 class FinalistArchive:
-    def __init__(self):
-        self.items = []
+    """Retain up to three distinct valid finalists, optionally enforcing phenotypic diversity."""
 
-    def offer(self, trial):
-        if trial.fitness is None or any(t.identity == trial.identity for t in self.items):
+    def __init__(self, space: SearchSpace | None = None, min_distance: float = 0.0, limit: int = 3):
+        self.items: list[Trial] = []
+        self._space = space
+        self._min_distance = float(min_distance)
+        self._limit = limit
+        self._seen_ids: set[str] = set()
+        self._raw_top: list[Trial] = []
+        self._niches: list[Trial] = []
+
+    def offer(self, trial: Trial) -> None:
+        if trial.fitness is None or trial.identity is None or trial.identity in self._seen_ids:
             return
-        self.items.append(trial)
-        self.items.sort(key=lambda t: (-t.fitness, t.evaluation))
-        self.items = self.items[:3]
+        self._seen_ids.add(trial.identity)
+        if self._space is None or self._min_distance <= 0.0:
+            self.items.append(trial)
+            self.items.sort(key=lambda t: (-t.fitness, t.evaluation))
+            self.items = self.items[:self._limit]
+            return
+
+        self._raw_top.append(trial)
+        self._raw_top.sort(key=lambda t: (-t.fitness, t.evaluation))
+        self._raw_top = self._raw_top[:self._limit]
+
+        trial_key = (-trial.fitness, trial.evaluation)
+        dominated_by_neighbor = any(
+            (-leader.fitness, leader.evaluation) < trial_key
+            and configuration_distance(trial.genome, leader.genome, self._space) < self._min_distance
+            for leader in self._niches
+        )
+        if not dominated_by_neighbor:
+            self._niches = [
+                leader
+                for leader in self._niches
+                if (-leader.fitness, leader.evaluation) < trial_key
+                or configuration_distance(trial.genome, leader.genome, self._space) >= self._min_distance
+            ]
+            self._niches.append(trial)
+            self._niches.sort(key=lambda t: (-t.fitness, t.evaluation))
+            self._niches = self._niches[:MAX_ARCHIVE_NICHES]
+
+        selected = list(self._niches[:self._limit])
+        chosen_ids = {t.identity for t in selected}
+        for fallback in self._raw_top:
+            if len(selected) >= self._limit:
+                break
+            if fallback.identity not in chosen_ids:
+                selected.append(fallback)
+                chosen_ids.add(fallback.identity)
+        self.items = selected
 
 
-def evaluate_genome(context, genome, evaluation):
+def _compute_violation_penalty(context: SearchContext, result: dict[str, Any] | None, physical_error: bool) -> float:
+    """Compute non-negative feasibility distance for infeasible trials without scoring them as valid."""
+    if physical_error or result is None:
+        return 1e6
+    if result["design_valid"]:
+        return 0.0
+    if not result["has_loaded_packages"]:
+        pending_fraction = len(result["pending"]) / max(1, result["requested_count"])
+        return 1000.0 + pending_fraction
+
+    limits = {p.id: (p.min_c, p.max_c) for p in context.round.packages}
+    weighted_excess = 0.0
+    violated_count = 0
+    for pkg in result["package_results"]:
+        if not pkg.get("thermal_checked") or not pkg.get("first_violation"):
+            continue
+        violated_count += 1
+        lo, hi = limits[pkg["id"]]
+        excess = max(0.0, lo - pkg["min_observed_c"]) + max(0.0, pkg["max_observed_c"] - hi)
+        weighted_excess += pkg["priority"] * excess
+    normalized_excess = weighted_excess / result["requested_priority"]
+    return max(1e-9, normalized_excess + 0.01 * violated_count)
+
+
+def evaluate_genome(
+    context: SearchContext,
+    genome: Genome,
+    evaluation: int,
+    *,
+    compute_violation: bool = False,
+) -> Trial:
     candidate = context.space.decode(genome)
     try:
         result = context.evaluate_candidate(candidate)
     except InvalidDesign as exc:
-        return Trial(genome, evaluation, None, None, [{"type": "physical_design", "message": str(exc)}], None)
+        penalty = _compute_violation_penalty(context, None, True) if compute_violation else None
+        return Trial(genome, evaluation, None, None, [{"type": "physical_design", "message": str(exc)}],
+                     None, penalty)
     constraints = []
     if not result["has_loaded_packages"]:
         constraints.append({"type": "no_loaded_packages"})
@@ -161,12 +272,106 @@ def evaluate_genome(context, genome, evaluation):
         if p.get("first_violation"):
             constraints.append({"type": "thermal_range", "package_id": p["id"], **p["first_violation"]})
     score = context.fitness.score(result) if result["design_valid"] else None
+    penalty = (
+        _compute_violation_penalty(context, result, False)
+        if compute_violation and score is None
+        else None
+    )
     return Trial(genome, evaluation, score, result, constraints,
-                 design_identity(result) if score is not None else None)
+                 design_identity(result) if score is not None else None, penalty)
 
 
 def tournament(population, rng, size):
     return max((rng.choice(population) for _ in range(size)), key=lambda t: t.rank())
+
+
+def _tournament_index_without_replacement(
+    candidate_indices: Sequence[int],
+    population: Sequence[Trial],
+    rng: random.Random,
+    size: int,
+    shared_scores: dict[int, float] | None,
+) -> int:
+    """Select one index via tournament without replacement using diversity-aware ranks."""
+    sample_size = min(size, len(candidate_indices))
+    contenders = rng.sample(list(candidate_indices), sample_size)
+    return max(
+        contenders,
+        key=lambda idx: population[idx].selection_rank(shared_scores.get(idx) if shared_scores else None),
+    )
+
+
+def _compute_shared_scores(
+    population: Sequence[Trial],
+    space: SearchSpace,
+    niche_radius: float,
+) -> dict[int, float] | None:
+    """Compute min-shifted positive shared fitness values so negative fitnesses cannot invert crowding."""
+    valid_indices = [i for i, t in enumerate(population) if t.fitness is not None]
+    if len(valid_indices) <= 1 or niche_radius <= 0.0:
+        return None
+    f_min = min(float(population[i].fitness) for i in valid_indices)
+    f_max = max(float(population[i].fitness) for i in valid_indices)
+    span = f_max - f_min
+    use_span = finite_number(span) and span > 0.0
+
+    niche_counts: dict[int, float] = {}
+    for i in valid_indices:
+        g_i = population[i].genome
+        count = 0.0
+        for j in valid_indices:
+            dist = 0.0 if i == j else configuration_distance(g_i, population[j].genome, space)
+            if dist < niche_radius:
+                count += 1.0 - dist / niche_radius
+        niche_counts[i] = max(1.0, count)
+
+    shared: dict[int, float] = {}
+    for i in valid_indices:
+        shifted = 1.0 + (float(population[i].fitness) - f_min) / span if use_span else 1.0
+        shared[i] = shifted / (niche_counts[i] ** 0.35)
+    return shared
+
+
+def _produce_enhanced_child(
+    population: Sequence[Trial],
+    shared_scores: dict[int, float] | None,
+    space: SearchSpace,
+    rng: random.Random,
+    parameters: SearchParameters,
+    current_scale: float,
+    seen_genomes: set[str],
+) -> Genome:
+    """Select distinct parents via tournament without replacement, recombine with SBX, and avoid clones."""
+    all_indices = list(range(len(population)))
+    first_idx = _tournament_index_without_replacement(
+        all_indices, population, rng, parameters.tournament_size, shared_scores
+    )
+    remaining = [idx for idx in all_indices if idx != first_idx]
+    second_idx = (
+        _tournament_index_without_replacement(
+            remaining, population, rng, parameters.tournament_size, shared_scores
+        )
+        if remaining
+        else first_idx
+    )
+    first = population[first_idx].genome
+    second = population[second_idx].genome
+    child = (
+        sbx_crossover(first, second, space, rng, eta=parameters.sbx_eta)
+        if rng.random() < parameters.crossover_probability
+        else first
+    )
+    child = mutate_enhanced(
+        child, space, rng, parameters.mutation_probability, current_scale
+    )
+    if parameters.mutation_probability > 0.0:
+        retry_prob = max(parameters.mutation_probability, 0.35)
+        retry_scale = max(current_scale, 0.08)
+        for _ in range(MAX_DUPLICATE_RETRIES):
+            if digest(asdict(child)) not in seen_genomes:
+                break
+            child = mutate_enhanced(child, space, rng, retry_prob, retry_scale)
+    return child
 
 
 def mean_fitness(scores):
@@ -189,8 +394,12 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
     parameters.validate()
     if method not in ("genetic", "random"):
         raise InputError("Método de búsqueda desconocido")
+    enhanced = parameters.algorithm_variant == "enhanced"
     rng = random.Random(parameters.seed)
-    archive = FinalistArchive()
+    archive = FinalistArchive(
+        space=context.space if enhanced else None,
+        min_distance=parameters.diversity_min_distance if enhanced else 0.0,
+    )
     log, history = [], []
     seen_genomes, seen_valid = set(), set()
     reasons = Counter()
@@ -204,7 +413,7 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
         duplicate = key in seen_genomes
         duplicates += int(duplicate)
         seen_genomes.add(key)
-        trial = evaluate_genome(context, genome, len(log) + 1)
+        trial = evaluate_genome(context, genome, len(log) + 1, compute_violation=enhanced)
         if trial.fitness is not None:
             valid_count += 1
             seen_valid.add(trial.identity)
@@ -225,14 +434,17 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
         # Una entrada en la población no prolonga la vida de un diseño expulsado del archivo.
         return replace(trial, result=None)
 
-    population = []
+    population: list[Trial] = []
     generation = 0
+    best_global_fitness: float | None = None
+    stagnation_counter = 0
+
     while len(log) < parameters.budget:
         before = len(log)
         if method == "random" or not population:
             population = [evaluate_one(context.space.sample(rng)) for _ in
                           range(min(parameters.population_size, parameters.budget - len(log)))]
-        else:
+        elif not enhanced:
             elites = sorted(population, key=lambda t: t.rank(), reverse=True)[:parameters.elite_count]
             next_population = list(elites)
             count = min(parameters.population_size - len(elites), parameters.budget - len(log))
@@ -244,13 +456,48 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
                 child = mutate(child, context.space, rng, parameters.mutation_probability, parameters.mutation_scale)
                 next_population.append(evaluate_one(child))
             population = next_population
+        else:
+            elites = sorted(population, key=lambda t: t.selection_rank(), reverse=True)[:parameters.elite_count]
+            next_population = list(elites)
+            count = min(parameters.population_size - len(elites), parameters.budget - len(log))
+            progress_ratio = len(log) / parameters.budget
+            effective_min = min(parameters.mutation_scale, parameters.min_mutation_scale)
+            current_scale = effective_min + (parameters.mutation_scale - effective_min) * (1.0 - progress_ratio)
+            immigrant_slots = 0
+            if parameters.stagnation_generations > 0 and stagnation_counter >= parameters.stagnation_generations:
+                immigrant_slots = min(count, max(1, count // 5))
+                current_scale = min(0.35, parameters.mutation_scale * 1.5)
+                stagnation_counter = 0
+
+            shared_scores = _compute_shared_scores(
+                population, context.space, min(parameters.diversity_min_distance, 0.05)
+            )
+            offspring_slots = count - immigrant_slots
+            for _ in range(offspring_slots):
+                child = _produce_enhanced_child(
+                    population, shared_scores, context.space, rng, parameters, current_scale, seen_genomes
+                )
+                next_population.append(evaluate_one(child))
+            for _ in range(immigrant_slots):
+                next_population.append(evaluate_one(context.space.sample(rng)))
+            population = next_population
+
         scores = [t.fitness for t in population if t.fitness is not None]
+        current_best_so_far = archive.items[0].fitness if archive.items else None
+        if enhanced:
+            if current_best_so_far is not None and (
+                best_global_fitness is None or current_best_so_far > best_global_fitness + 1e-12
+            ):
+                best_global_fitness = current_best_so_far
+                stagnation_counter = 0
+            elif generation > 0:
+                stagnation_counter += 1
         history.append({"generation": generation, "kind": "generation" if method == "genetic" else "batch",
                         "population_count": len(population), "valid_count": len(scores),
                         "best_valid_fitness": max(scores) if scores else None,
                         "mean_valid_fitness": mean_fitness(scores),
                         "evaluations_in_generation": len(log) - before, "evaluations_so_far": len(log),
-                        "best_so_far": archive.items[0].fitness if archive.items else None,
+                        "best_so_far": current_best_so_far,
                         "valid_evaluations_so_far": valid_count, "distinct_valid_so_far": len(seen_valid)})
         generation += 1
     finalists = [{"rank": i + 1, "design_id": t.identity, "found_at_evaluation": t.evaluation,

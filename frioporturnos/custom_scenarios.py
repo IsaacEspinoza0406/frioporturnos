@@ -16,7 +16,7 @@ from .capitals import CAPITALS
 from .climate_profiles import ProfileError, inventory as capital_inventory, load_current
 from .evaluation import InputError
 from .models import Candidate, Coolant, Package, Round, Size, Stop, Vehicle
-from .optimization import FitnessSettings, SearchContext, SearchParameters
+from .optimization import ALGORITHM_VARIANTS, FitnessSettings, SearchContext, SearchParameters
 from .thermal import ThermalSettings
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,6 +28,7 @@ CLIMATE_STORE = ROOT / ".local-data" / "climates"
 CAPITAL_CLIMATES = {f"mx-{item['key']}": item for item in CAPITALS}
 CUSTOM_LIMITS = {"max_packages": 120, "max_stops": 96, "max_hours": 24, "max_id_length": 64}
 CUSTOM_REQUEST_FIELDS = {"round", "climate", "refrigerant", "fitness", "seed", "population", "budget", "action"}
+OPTIONAL_REQUEST_FIELDS = {"algorithm_variant"}
 ROUND_FIELDS = {"departure", "end", "vehicle", "stops", "packages"}
 FITNESS_FIELDS = {
     "completeness_weight", "cost_weight", "mass_weight", "cost_reference_mxn", "mass_reference_kg",
@@ -45,14 +46,14 @@ class CustomInputError(InputError):
         super().__init__(message)
 
 
-def _object(value, keys, field):
+def _object(value, keys, field, optional_keys=frozenset()):
     if not isinstance(value, dict):
         raise CustomInputError(field, f"{field}: se requiere un objeto")
     missing = sorted(keys - value.keys())
     if missing:
         name = missing[0] if field == "request" else f"{field}.{missing[0]}"
         raise CustomInputError(name, f"Falta el campo {name}")
-    if value.keys() - keys:
+    if value.keys() - (keys | optional_keys):
         raise CustomInputError(field, f"{field}: contiene un campo no permitido")
     return value
 
@@ -257,10 +258,14 @@ class CustomRun:
 
 def build_custom_context(data, *, catalog=None):
     """Valida y normaliza una solicitud, sin archivos temporales ni evaluación de referencia."""
-    data = _object(data, CUSTOM_REQUEST_FIELDS, "request")
+    data = _object(data, CUSTOM_REQUEST_FIELDS, "request", OPTIONAL_REQUEST_FIELDS)
     action = data["action"]
     if action not in ("genetic", "compare"):
         raise CustomInputError("action", "Elige algoritmo genético o comparación de métodos")
+    has_variant = "algorithm_variant" in data
+    variant = data.get("algorithm_variant", "classic")
+    if not isinstance(variant, str) or variant not in ALGORITHM_VARIANTS:
+        raise CustomInputError("algorithm_variant", "Elige una variante de algoritmo válida (classic o enhanced)")
     climate_id = _climate_id(data["climate"])
     try:
         climate = _load_climate(climate_id)
@@ -296,6 +301,7 @@ def build_custom_context(data, *, catalog=None):
         population_size=population,
         budget=_integer(data["budget"], "budget", 1, 2000),
         elite_count=min(2, population - 1),
+        algorithm_variant=variant,
     )
     thermal = ThermalSettings(refrigerant_id=refrigerant)
     context = SearchContext(round_, _template(round_, catalog), climate, catalog, thermal,
@@ -304,6 +310,8 @@ def build_custom_context(data, *, catalog=None):
     normalized = {"round": {key: view[key] for key in sorted(ROUND_FIELDS)}, "climate": climate_id,
                   "refrigerant": refrigerant, "fitness": fitness_fields, "seed": parameters.seed,
                   "population": parameters.population_size, "budget": parameters.budget, "action": action}
+    if has_variant:
+        normalized["algorithm_variant"] = variant
     return CustomRun(normalized, context, parameters)
 
 
