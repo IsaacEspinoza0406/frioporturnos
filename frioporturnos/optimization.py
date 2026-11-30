@@ -24,6 +24,8 @@ from .thermal import ThermalSettings, evaluate_complete
 
 ALGORITHM_VARIANTS = ("classic", "enhanced")
 AlgorithmVariant = Literal["classic", "enhanced"]
+PACKING_POLICIES = ("preference_genes", "bilevel")
+PackingPolicy = Literal["preference_genes", "bilevel"]
 MAX_ARCHIVE_NICHES = 12
 MAX_DUPLICATE_RETRIES = 4
 
@@ -88,6 +90,7 @@ class SearchParameters:
     min_mutation_scale: float = 0.02
     diversity_min_distance: float = 0.08
     stagnation_generations: int = 10
+    packing_policy: str = "preference_genes"
 
     def validate(self):
         for key in ("seed", "population_size", "budget", "elite_count", "tournament_size", "stagnation_generations"):
@@ -106,6 +109,8 @@ class SearchParameters:
         positive([self.mutation_scale], "Escala de mutación")
         if self.algorithm_variant not in ALGORITHM_VARIANTS:
             raise InputError(f"Variante de algoritmo desconocida: {self.algorithm_variant}")
+        if self.packing_policy not in PACKING_POLICIES:
+            raise InputError(f"packing_policy desconocida: {self.packing_policy}")
         positive([self.sbx_eta], "sbx_eta")
         positive([self.min_mutation_scale], "Escala mínima de mutación")
         positive([self.diversity_min_distance], "Distancia mínima de diversidad", allow_zero=True)
@@ -133,8 +138,11 @@ class SearchContext:
 
     def _fingerprint(self):
         # datetimes se serializan como ISO, sin convertir ni desplazar la ronda.
+        thermal_data = asdict(self.thermal)
+        if getattr(self.thermal, "capacity_model", "fixed") == "fixed":
+            thermal_data.pop("capacity_model", None)
         data = {"round": asdict(self.round), "template": asdict(self.template),
-                "catalog": self.catalog, "thermal": asdict(self.thermal), "fitness": asdict(self.fitness),
+                "catalog": self.catalog, "thermal": thermal_data, "fitness": asdict(self.fitness),
                 "climate_metadata": self.climate.metadata,
                 "climate_values": [(t.isoformat(), v) for t, v in sorted(self.climate.values.items())]}
         return hashlib.sha256(json.dumps(data, sort_keys=True, default=lambda t: t.isoformat(),
@@ -357,12 +365,19 @@ def _produce_enhanced_child(
     first = population[first_idx].genome
     second = population[second_idx].genome
     child = (
-        sbx_crossover(first, second, space, rng, eta=parameters.sbx_eta)
+        sbx_crossover(
+            first, second, space, rng, eta=parameters.sbx_eta, packing_policy=parameters.packing_policy
+        )
         if rng.random() < parameters.crossover_probability
         else first
     )
     child = mutate_enhanced(
-        child, space, rng, parameters.mutation_probability, current_scale
+        child,
+        space,
+        rng,
+        parameters.mutation_probability,
+        current_scale,
+        packing_policy=parameters.packing_policy,
     )
     if parameters.mutation_probability > 0.0:
         retry_prob = max(parameters.mutation_probability, 0.35)
@@ -370,7 +385,14 @@ def _produce_enhanced_child(
         for _ in range(MAX_DUPLICATE_RETRIES):
             if digest(asdict(child)) not in seen_genomes:
                 break
-            child = mutate_enhanced(child, space, rng, retry_prob, retry_scale)
+            child = mutate_enhanced(
+                child,
+                space,
+                rng,
+                retry_prob,
+                retry_scale,
+                packing_policy=parameters.packing_policy,
+            )
     return child
 
 
@@ -442,7 +464,7 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
     while len(log) < parameters.budget:
         before = len(log)
         if method == "random" or not population:
-            population = [evaluate_one(context.space.sample(rng)) for _ in
+            population = [evaluate_one(context.space.sample(rng, packing_policy=parameters.packing_policy)) for _ in
                           range(min(parameters.population_size, parameters.budget - len(log)))]
         elif not enhanced:
             elites = sorted(population, key=lambda t: t.rank(), reverse=True)[:parameters.elite_count]
@@ -479,7 +501,7 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
                 )
                 next_population.append(evaluate_one(child))
             for _ in range(immigrant_slots):
-                next_population.append(evaluate_one(context.space.sample(rng)))
+                next_population.append(evaluate_one(context.space.sample(rng, packing_policy=parameters.packing_policy)))
             population = next_population
 
         scores = [t.fitness for t in population if t.fitness is not None]

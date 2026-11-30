@@ -76,6 +76,14 @@ def available_options():
                 {"id": "classic", "label": "Clásico · Fase 3 (BLX-0 y torneo con reemplazo)"},
                 {"id": "enhanced", "label": "Mejorado · SBX, diversidad y ranking de factibilidad"},
             ],
+            "packing_policies": [
+                {"id": "preference_genes", "label": "Evolución de claves continuas (estándar)"},
+                {"id": "bilevel", "label": "Bi-nivel voraz (prioridad y volumen determinista)"},
+            ],
+            "capacity_models": [
+                {"id": "fixed", "label": "Fija · 8,000 J/K (académica original)"},
+                {"id": "dynamic", "label": "Dinámica · función del volumen interior y paredes"},
+            ],
             "recommended_enhanced_budget": 500,
             "limits": {"population": [2, 100], "budget": [1, 2000]}}
 
@@ -117,7 +125,7 @@ def validate_request(data):
     if not isinstance(data, dict):
         raise InputError("Se requiere un objeto JSON con los parámetros de corrida")
     required = {"scenario", "climate", "seed", "population", "budget", "action"}
-    if set(data) - (required | {"algorithm_variant"}):
+    if set(data) - (required | {"algorithm_variant", "packing_policy", "capacity_model"}):
         raise InputError("Parámetro de corrida desconocido")
     if (not isinstance(data.get("scenario"), str) or not isinstance(data.get("climate"), str) or
             data["scenario"] not in SCENARIOS or data["climate"] not in CLIMATES):
@@ -127,12 +135,19 @@ def validate_request(data):
     variant = data.get("algorithm_variant", "classic")
     if not isinstance(variant, str) or variant not in ALGORITHM_VARIANTS:
         raise InputError("Variante de algoritmo inválida")
+    packing_policy = data.get("packing_policy", "preference_genes")
+    if not isinstance(packing_policy, str) or packing_policy not in ("preference_genes", "bilevel"):
+        raise InputError("packing_policy inválida")
+    capacity_model = data.get("capacity_model", "fixed")
+    if not isinstance(capacity_model, str) or capacity_model not in ("fixed", "dynamic"):
+        raise InputError("capacity_model inválido")
     for key, minimum, maximum in (("seed", 0, 4294967295), ("population", 2, 100), ("budget", 1, 2000)):
         value = data.get(key)
         if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
             raise InputError(f"{key}: indique un entero entre {minimum} y {maximum}")
     return SearchParameters(seed=data["seed"], population_size=data["population"], budget=data["budget"],
-                            elite_count=min(2, data["population"] - 1), algorithm_variant=variant)
+                            elite_count=min(2, data["population"] - 1), algorithm_variant=variant,
+                            packing_policy=packing_policy)
 
 
 class BusyError(ValueError):
@@ -203,10 +218,15 @@ class JobService:
                 progress_parameters = {k: data[k] for k in ("climate", "action", "seed", "population", "budget")}
                 if "algorithm_variant" in data:
                     progress_parameters["algorithm_variant"] = data["algorithm_variant"]
+                if "packing_policy" in data:
+                    progress_parameters["packing_policy"] = data["packing_policy"]
+                if "capacity_model" in data:
+                    progress_parameters["capacity_model"] = data["capacity_model"]
                 progress_parameters.update(scenario="custom", package_count=len(context.round.packages))
             else:
                 params = validate_request(data)
-                context = load_context(ROOT / SCENARIOS[data["scenario"]][1], ROOT / CLIMATES[data["climate"]][1])
+                context = load_context(ROOT / SCENARIOS[data["scenario"]][1], ROOT / CLIMATES[data["climate"]][1],
+                                       capacity_model=data.get("capacity_model"))
                 progress_parameters = deepcopy(data)
 
             key = uuid.uuid4().hex

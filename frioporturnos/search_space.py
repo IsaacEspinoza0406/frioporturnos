@@ -12,6 +12,21 @@ REAL_NAMES = ("length_cm", "width_cm", "height_cm", "divider_fraction", "body_mm
               "door1_mm", "door2_mm", "coolant1_kg", "coolant2_kg")
 
 
+def bilevel_package_preferences(round_) -> dict[str, float]:
+    """Compute deterministic greedy ranking (priority desc, volume desc, id asc)."""
+    packages = sorted(
+        round_.packages,
+        key=lambda p: (-p.priority, -(p.size.length * p.size.width * p.size.height), p.id)
+    )
+    n = len(packages)
+    if n <= 1:
+        return {p.id: 1.0 for p in packages}
+    return {
+        p.id: round(1.0 - (idx / (n - 1)) * 0.98, 6)
+        for idx, p in enumerate(packages)
+    }
+
+
 @dataclass(frozen=True)
 class Genome:
     reals: tuple[float, ...]
@@ -38,6 +53,8 @@ class SearchSpace:
         min_thickness = min(value_of(row, "min_thickness") for row in self.materials.values())
         max_thickness = max(value_of(row, "max_thickness") for row in self.materials.values())
         self.thickness_span = max(0.0, max_thickness - min_thickness)
+        self.bilevel_keys = bilevel_package_preferences(round_)
+        self.bilevel_reals = tuple(self.bilevel_keys[p_id] for p_id in self.package_ids)
 
     def bounds(self, materials):
         thickness = tuple((value_of(self.materials[m], "min_thickness"),
@@ -72,11 +89,13 @@ class SearchSpace:
                 values[8] = nextafter(values[8], 0.0)
         return Genome(tuple(values), tuple(genome.materials))
 
-    def sample(self, rng):
+    def sample(self, rng, packing_policy="preference_genes"):
         materials = (rng.choice(self.body_choices), rng.choice(self.door_choices), rng.choice(self.door_choices))
         values = [rng.uniform(lo, hi) for lo, hi in self.bounds(materials)]
         total, fraction = rng.uniform(0, self.coolant_max), rng.random()
         values[7], values[8] = total * fraction, total * (1 - fraction)
+        if packing_policy == "bilevel":
+            values[9:] = list(self.bilevel_reals)
         return self.repair(Genome(tuple(values), materials))
 
     def decode(self, genome):
@@ -209,6 +228,7 @@ def sbx_crossover(
     space: SearchSpace,
     rng: random.Random,
     eta: float = 3.0,
+    packing_policy: str = "preference_genes",
 ) -> Genome:
     """Perform scale-invariant SBX with thickness co-adaptation and coupled coolant simplex blending."""
     materials = tuple(rng.choice(pair) for pair in zip(first.materials, second.materials))
@@ -235,6 +255,8 @@ def sbx_crossover(
     t_child = _sbx_or_inherit(t1, t2, rng, eta)
     s_child = _sbx_or_inherit(s1, s2, rng, eta)
     values[7], values[8] = _decode_coolant_simplex(t_child, s_child, space.coolant_max)
+    if packing_policy == "bilevel":
+        values[9:] = list(space.bilevel_reals)
     return space.repair(Genome(tuple(values), materials))
 
 
@@ -259,6 +281,7 @@ def mutate_enhanced(
     scale: float = 0.1,
     *,
     swap_preference_prob: float = 0.05,
+    packing_policy: str = "preference_genes",
 ) -> Genome:
     """Mutate materials and normalized genes with reflective bounds, coolant simplex, and preference swaps."""
     old_bounds = space.bounds(genome.materials)
@@ -287,7 +310,9 @@ def mutate_enhanced(
         split_frac = _reflect_unit(split_frac + rng.gauss(0.0, scale))
     values[7], values[8] = _decode_coolant_simplex(total_norm, split_frac, space.coolant_max)
 
-    if probability > 0.0 and len(space.package_ids) >= 2 and rng.random() < swap_preference_prob:
+    if packing_policy == "bilevel":
+        values[9:] = list(space.bilevel_reals)
+    elif probability > 0.0 and len(space.package_ids) >= 2 and rng.random() < swap_preference_prob:
         first_idx, second_idx = rng.sample(range(9, 9 + len(space.package_ids)), 2)
         values[first_idx], values[second_idx] = values[second_idx], values[first_idx]
 

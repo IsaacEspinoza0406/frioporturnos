@@ -19,6 +19,7 @@ from frioporturnos.climate_profiles import download_profile
 import frioporturnos.custom_scenarios as custom_scenarios
 from frioporturnos.evaluation import InputError
 from frioporturnos.io import load_inputs
+from frioporturnos.models import Size
 from frioporturnos.optimization import (
     FinalistArchive,
     FitnessSettings,
@@ -37,6 +38,7 @@ from frioporturnos.search_space import (
     mutate_enhanced,
     sbx_crossover,
 )
+from frioporturnos.thermal import ThermalSettings, evaluate_complete
 from frioporturnos.verify_search import verify_document, verify_report
 from frioporturnos.webapp import JobService, available_options, validate_request
 
@@ -239,6 +241,10 @@ class EnhancedOptimizationTests(unittest.TestCase):
 class EnhancedIntegrationTests(unittest.TestCase):
     """Verify CLI, HTTP API, web verification, and HTML controls for enhanced variant."""
 
+    def setUp(self):
+        self.round, self.template = load_inputs(EXAMPLES / "thermal.json")
+        self.candidate = self.template
+
     def test_cli_enhanced_variant_and_verification(self):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder) / "enhanced_cli.json"
@@ -348,6 +354,101 @@ class EnhancedIntegrationTests(unittest.TestCase):
         self.assertIn('id="custom-algorithm-variant"', html)
         self.assertIn('id="algorithm-variant"', html)
         self.assertIn('id="apply-enhanced-budget"', html)
+
+    def test_dynamic_thermal_capacitance_scales_with_geometry(self):
+        profile = ClimateProfile.load(ROOT / "examples" / "climate_fresh_synthetic.json")
+        fixed_settings = ThermalSettings(capacity_model="fixed")
+        dynamic_settings = ThermalSettings(capacity_model="dynamic")
+
+        # Fixed model gives constant 8000 J/K.
+        fixed_result = evaluate_complete(self.round, self.candidate, profile, settings=fixed_settings)
+        self.assertNotIn("compartment_capacities_j_k", fixed_result)
+        self.assertEqual(fixed_result["thermal_settings"]["compartment_capacity_j_k"], 8000)
+
+        # Dynamic model gives capacities scaled with interior volume and surfaces.
+        dynamic_result = evaluate_complete(self.round, self.candidate, profile, settings=dynamic_settings)
+        self.assertIn("compartment_capacities_j_k", dynamic_result)
+        caps = dynamic_result["compartment_capacities_j_k"]
+        self.assertEqual(len(caps), 2)
+        self.assertTrue(all(c > 100.0 for c in caps))
+
+        # Larger dimensions must produce strictly larger thermal capacities.
+        larger_candidate = replace(
+            self.candidate,
+            exterior=Size(self.candidate.exterior.length + 30.0,
+                          self.candidate.exterior.width + 20.0,
+                          self.candidate.exterior.height + 20.0)
+        )
+        larger_result = evaluate_complete(self.round, larger_candidate, profile, settings=dynamic_settings)
+        larger_caps = larger_result["compartment_capacities_j_k"]
+        self.assertGreater(larger_caps[0], caps[0])
+        self.assertGreater(larger_caps[1], caps[1])
+
+    def test_bilevel_packing_policy_fixes_preference_genes(self):
+        profile = ClimateProfile.load(ROOT / "examples" / "climate_fresh_synthetic.json")
+        context = SearchContext(self.round, self.template, profile)
+        space = context.space
+        rng = random.Random(42)
+
+        # Sample with bilevel policy
+        sample_genome = space.sample(rng, packing_policy="bilevel")
+        self.assertEqual(sample_genome.reals[9:], space.bilevel_reals)
+
+        # SBX crossover preserves bilevel reals
+        other_genome = space.sample(rng, packing_policy="bilevel")
+        child_sbx = sbx_crossover(sample_genome, other_genome, space, rng, packing_policy="bilevel")
+        self.assertEqual(child_sbx.reals[9:], space.bilevel_reals)
+
+        # Mutate enhanced preserves bilevel reals
+        child_mut = mutate_enhanced(child_sbx, space, rng, probability=1.0, scale=0.2, packing_policy="bilevel")
+        self.assertEqual(child_mut.reals[9:], space.bilevel_reals)
+
+    def test_bilevel_search_runs_and_verifies(self):
+        profile = ClimateProfile.load(ROOT / "examples" / "climate_fresh_synthetic.json")
+        context = SearchContext(self.round, self.template, profile)
+        params = SearchParameters(
+            seed=17,
+            population_size=10,
+            budget=20,
+            algorithm_variant="enhanced",
+            packing_policy="bilevel",
+        )
+        report = run_search(context, "genetic", params)
+        self.assertEqual(report["parameters"]["packing_policy"], "bilevel")
+        audit = verify_report(json.loads(json.dumps(report)), context)
+        self.assertTrue(audit["all_verified"])
+
+    def test_cli_supports_capacity_model_and_packing_policy(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            out_json = Path(tmp_dir) / "out.json"
+            cmd = [
+                sys.executable,
+                "-m",
+                "frioporturnos.optimize",
+                "run",
+                str(ROOT / "examples" / "search_demo.json"),
+                "--climate",
+                str(ROOT / "examples" / "climate_fresh_synthetic.json"),
+                "--variant",
+                "enhanced",
+                "--packing-policy",
+                "bilevel",
+                "--capacity-model",
+                "dynamic",
+                "--budget",
+                "12",
+                "--population",
+                "6",
+                "--seed",
+                "7",
+                "--export",
+                str(out_json),
+            ]
+            res = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+            data = json.loads(out_json.read_text(encoding="utf-8"))
+            self.assertEqual(data["parameters"]["packing_policy"], "bilevel")
+            self.assertEqual(data["parameters"]["algorithm_variant"], "enhanced")
 
 
 if __name__ == "__main__":

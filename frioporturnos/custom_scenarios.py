@@ -28,7 +28,7 @@ CLIMATE_STORE = ROOT / ".local-data" / "climates"
 CAPITAL_CLIMATES = {f"mx-{item['key']}": item for item in CAPITALS}
 CUSTOM_LIMITS = {"max_packages": 120, "max_stops": 96, "max_hours": 24, "max_id_length": 64}
 CUSTOM_REQUEST_FIELDS = {"round", "climate", "refrigerant", "fitness", "seed", "population", "budget", "action"}
-OPTIONAL_REQUEST_FIELDS = {"algorithm_variant"}
+OPTIONAL_REQUEST_FIELDS = {"algorithm_variant", "packing_policy", "capacity_model"}
 ROUND_FIELDS = {"departure", "end", "vehicle", "stops", "packages"}
 FITNESS_FIELDS = {
     "completeness_weight", "cost_weight", "mass_weight", "cost_reference_mxn", "mass_reference_kg",
@@ -266,6 +266,14 @@ def build_custom_context(data, *, catalog=None):
     variant = data.get("algorithm_variant", "classic")
     if not isinstance(variant, str) or variant not in ALGORITHM_VARIANTS:
         raise CustomInputError("algorithm_variant", "Elige una variante de algoritmo válida (classic o enhanced)")
+    has_packing_policy = "packing_policy" in data
+    packing_policy = data.get("packing_policy", "preference_genes")
+    if not isinstance(packing_policy, str) or packing_policy not in ("preference_genes", "bilevel"):
+        raise CustomInputError("packing_policy", "Elige una política de empaque válida (preference_genes o bilevel)")
+    has_capacity_model = "capacity_model" in data
+    capacity_model = data.get("capacity_model", "fixed")
+    if not isinstance(capacity_model, str) or capacity_model not in ("fixed", "dynamic"):
+        raise CustomInputError("capacity_model", "Elige un modelo de capacidad válido (fixed o dynamic)")
     climate_id = _climate_id(data["climate"])
     try:
         climate = _load_climate(climate_id)
@@ -302,8 +310,9 @@ def build_custom_context(data, *, catalog=None):
         budget=_integer(data["budget"], "budget", 1, 2000),
         elite_count=min(2, population - 1),
         algorithm_variant=variant,
+        packing_policy=packing_policy,
     )
-    thermal = ThermalSettings(refrigerant_id=refrigerant)
+    thermal = ThermalSettings(refrigerant_id=refrigerant, capacity_model=capacity_model)
     context = SearchContext(round_, _template(round_, catalog), climate, catalog, thermal,
                             FitnessSettings(**fitness_fields))
     view = round_view(context.round, zone)
@@ -312,6 +321,10 @@ def build_custom_context(data, *, catalog=None):
                   "population": parameters.population_size, "budget": parameters.budget, "action": action}
     if has_variant:
         normalized["algorithm_variant"] = variant
+    if has_packing_policy:
+        normalized["packing_policy"] = packing_policy
+    if has_capacity_model:
+        normalized["capacity_model"] = capacity_model
     return CustomRun(normalized, context, parameters)
 
 
