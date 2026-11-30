@@ -245,3 +245,7 @@ footer {color:var(--console-secondary)}
 #no-solutions li+li {margin-top:.45rem}
 #package-filters {margin-bottom:1rem;padding-bottom:.75rem;border-bottom:1px solid var(--console-rule)}
 #package-matches {margin:.25rem 0}
+.scenario-context {padding:.8rem 1rem;margin-bottom:.8rem}
+.scenario-context p {margin:.35rem 0 0}
+#scenario-description {margin:.7rem 0}
+#scenario-description p {margin:.35rem 0}

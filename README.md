@@ -25,6 +25,14 @@ El borrador se guarda en este navegador al editar la ronda. Tras recargar, usa *
 
 Las rondas web pueden durar hasta 24 horas y requieren cobertura horaria completa, incluida la muestra necesaria para interpolar. Las horas se introducen en la zona IANA de cada capital; las horas inexistentes por horario estacional se rechazan y las repetidas requieren seleccionar el desfase. La simulación usa instantes UTC y no extrapola ni rellena huecos. ERA5 es un reanálisis modelado, no una medición directa en la capital ni un pronóstico. Los perfiles se guardan fuera de Git en `.local-data/climates/`, con snapshots versionados y metadatos de fuente, cobertura y huella. Las demos guardadas mantienen los perfiles históricos anteriores; Suchiapa no se ofrece como capital para nuevas rondas. Descarga los informes que quieras conservar antes de reiniciar el servidor.
 
+## Configuraciones para comparar
+
+En **Ejecutar → Configuraciones para comparar**, selecciona un par y una configuración. La interfaz explica el objetivo, qué cambia y qué observar. **Cargar en mi ronda** copia los datos en el editor para revisarlos, modificarlos y optimizarlos; solicita confirmación si hay una ronda o un borrador por reemplazar. El texto indica si la configuración fue modificada. Tras recargar, **Restaurar borrador** recupera la configuración y su referencia.
+
+Hay seis pares (horario, capacidad, prioridad, clima, temperatura y escala) y una prueba adicional de validación. Los pares emplean la misma semilla y presupuesto; el escenario de entrada inválida se rechaza antes de ejecutar, mientras que una búsqueda sin finalistas sí produce un diagnóstico. Los resultados dependen de los datos, las versiones de los perfiles y el presupuesto; no se promete optimalidad ni que toda modificación produzca otro ganador.
+
+Las configuraciones requieren perfiles locales de Aguascalientes, Toluca y Hermosillo para el 15 de abril de 2025. Los archivos están fuera de Git y no se descargan desde la interfaz. Si falta uno, la configuración puede cargarse para inspección, pero no ejecutarse hasta preparar el perfil; consulta la [guía del clima local](docs/clima-capitales-local.md). Los ejemplos heredados de Suchiapa permanecen separados.
+
 ## Casos de demostración
 
 - **A. Diseño inicial frente al optimizado:** compara el diseño inicial, que falla por calor, con uno optimizado válido para los mismos pedidos, horarios y clima histórico de Suchiapa.
@@ -41,4 +49,4 @@ La simulación térmica, los parámetros de materiales y los costos son académi
 - [Especificación de la configuración web](docs/superpowers/specs/2026-11-29-configuracion-web-local-design.md)
 - [Perfiles climáticos horarios de capitales](docs/clima-capitales-local.md)
 
-Desde la raíz, `python3 -m unittest discover -s tests -v` ejecuta la suite. Si tienes Node.js, `node --test tests/*.test.cjs` verifica el almacenamiento del borrador y el resumen de restricciones. Para reevaluar los finalistas de una descarga de una ronda personalizada, usa `python3 -m frioporturnos.verify_search informe.json --export auditoria.json`. Esta verificación de software no calibra el modelo térmico con mediciones físicas.
+Desde la raíz, `python3 -m unittest discover -s tests -v` ejecuta la suite. Si tienes Node.js, `node --test tests/*.test.cjs` verifica el borrador, los escenarios y el resumen de restricciones. Para reevaluar los finalistas de una descarga de una ronda personalizada, usa `python3 -m frioporturnos.verify_search informe.json --export auditoria.json`. Esta verificación de software no calibra el modelo térmico con mediciones físicas.

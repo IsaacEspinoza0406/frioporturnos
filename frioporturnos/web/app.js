@@ -40,6 +40,7 @@ function setBusy(value){
  busy=value;$('controls').disabled=value;$('custom-controls').disabled=value||!customReady;$('repeat-controls').disabled=value;
  document.querySelectorAll('#saved-buttons button').forEach(b=>b.disabled=value);
  $('show-base-climate').disabled=value;$('show-repeat-climate').disabled=value;
+ $('scenario-load').disabled=value||!customReady;
 }
 function setPanel(name, focus=false){
  const editorSections={editor:'route-section',packages:'packages-section',vehicle:'vehicle-section',execute:'execute-section'};
@@ -82,6 +83,37 @@ function scenarioChanged(){
  const s=options.scenarios.find(s=>s.id===$('scenario').value),previous=$('climate').value;
  const cs=options.climates.filter(c=>s.climates.includes(c.id));
  setOptions('climate',cs.map(c=>[c.id,c.label]),cs.some(c=>c.id===previous)?previous:cs[0].id);inputContext();
+}
+function initPreparedScenarios(){
+ const entries=options.prepared_scenarios||[];
+ const pairs=[...new Set(entries.map(item=>item.pair))];
+ setOptions('scenario-pair',pairs.map(pair=>[pair,pair]));
+ function choiceChanged(){
+  const item=entries.find(entry=>entry.id===$('scenario-choice').value);
+  const target=$('scenario-description');target.replaceChildren();
+  if(!item){$('scenario-load').disabled=true;return;}
+  for(const [prefix,text] of [['Objetivo: ',item.objective],['Qué cambia: ',item.change],['Observa: ',item.observe]]){
+   const p=document.createElement('p');p.textContent=prefix+text;target.append(p);
+  }
+  const climate=options.custom_climates.find(c=>c.id===item.request.climate);
+  if(!climate?.downloaded){
+   const notice=document.createElement('p');notice.textContent='Perfil climático no disponible en este equipo. Puedes cargar el ejemplo, pero no ejecutarlo hasta preparar el perfil local.';target.append(notice);
+  }
+  $('scenario-load').disabled=!customReady||busy;
+ }
+ function pairChanged(){
+  const items=entries.filter(item=>item.pair===$('scenario-pair').value);
+  setOptions('scenario-choice',items.map(item=>[item.id,item.title]));
+  choiceChanged();
+ }
+ $('scenario-pair').addEventListener('change',pairChanged);
+ $('scenario-choice').addEventListener('change',choiceChanged);
+ $('scenario-load').addEventListener('click',()=>{
+  if(busy||!customReady)return;
+  const item=entries.find(entry=>entry.id===$('scenario-choice').value);
+  if(item&&roundEditor.loadScenario(item))setPanel('editor',true);
+ });
+ pairChanged();
 }
 async function openSaved(id, navigate=true){
  if(busy)return;
@@ -485,6 +517,7 @@ async function init(){try{
  try{
   roundEditor.init(options,await api('/api/catalog'),request=>startJob(request,'custom'));
   customReady=true;
+  initPreparedScenarios();
  }catch(e){
   $('editor-status').textContent='No se pudo cargar el editor ni su catálogo. Las demostraciones siguen disponibles.';
   $('catalog-content').textContent=e.message;

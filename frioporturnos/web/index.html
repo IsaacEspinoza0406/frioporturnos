@@ -6,6 +6,7 @@
   <title>FríoPorTurnos · Laboratorio de reparto</title>
   <link rel="stylesheet" href="/app.css">
   <script src="/round-draft.js" defer></script>
+  <script src="/scenario-loader.js" defer></script>
   <script src="/editor.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
@@ -35,6 +36,10 @@
   </section>
   <section class="workspace" id="editor-panel" aria-labelledby="editor-title">
     <h2 id="editor-title" class="sr-only">Configurar ronda</h2>
+    <section id="scenario-context" class="card scenario-context" aria-live="polite" hidden>
+      <strong id="scenario-loaded-title"></strong><p id="scenario-loaded-purpose"></p>
+      <p id="scenario-loaded-change" class="muted"></p><p id="scenario-modified" class="muted"></p>
+    </section>
     <div class="draft-bar" aria-label="Borrador de ronda">
       <p id="draft-status" class="muted" role="status"></p>
       <button id="restore-draft" type="button" hidden>Restaurar borrador</button>
@@ -113,6 +118,13 @@
     </form>
   </section>
   <aside class="workspace" id="preset-section" hidden>
+    <details class="card secondary-panel" id="scenario-browser"><summary>Configuraciones para comparar</summary>
+      <p>Elige un par y carga una configuración para revisarla o editarla antes de ejecutar.</p>
+      <label>Comparación<select id="scenario-pair"></select></label>
+      <label>Configuración<select id="scenario-choice"></select></label>
+      <div id="scenario-description" aria-live="polite"></div>
+      <button type="button" id="scenario-load">Cargar en mi ronda</button>
+    </details>
     <details class="card secondary-panel"><summary>Demostraciones guardadas</summary>
       <div id="saved-buttons" class="button-stack"></div>
     </details>

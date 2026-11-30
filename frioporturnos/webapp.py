@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from .scenario_catalog import scenario_list
 from .climate import ClimateProfile
 from .climate_profiles import inventory as capital_inventory
 from .custom_scenarios import (CUSTOM_LIMITS, WEB_CATALOG_VERSION, CustomInputError,
@@ -69,7 +70,7 @@ def available_options():
                           "departure": r["departure"], "end": r["end"],
                           "package_count": len(r["packages"]), "climates": compatible})
     return {"scenarios": scenarios, "climates": climates,
-            "custom_climates": custom_options(), "custom_limits": dict(CUSTOM_LIMITS),
+            "custom_climates": custom_options(), "prepared_scenarios": scenario_list(), "custom_limits": dict(CUSTOM_LIMITS),
             "custom_catalog_version": WEB_CATALOG_VERSION, "saved": [{"id": key, "label": v["label"]} for key, v in SAVED.items()],
             "limits": {"population": [2, 100], "budget": [1, 2000]}}
 
@@ -370,6 +371,7 @@ class Handler(BaseHTTPRequestHandler):
             static_files = {"/": ("index.html", "text/html; charset=utf-8"),
                             "/app.js": ("app.js", "application/javascript; charset=utf-8"),
                             "/round-draft.js": ("round-draft.js", "application/javascript; charset=utf-8"),
+                            "/scenario-loader.js": ("scenario-loader.js", "application/javascript; charset=utf-8"),
                             "/editor.js": ("editor.js", "application/javascript; charset=utf-8"),
                             "/app.css": ("app.css", "text/css; charset=utf-8")}
             if path in static_files:

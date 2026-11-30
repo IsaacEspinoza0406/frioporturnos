@@ -18,7 +18,10 @@ const roundDraft = (() => {
         keys.add(row.key);
         return true;
       });
-    if (doc?.version !== 1 || !strings(doc.fields, schema.fields) ||
+    if (doc?.version !== 1 ||
+        (doc.scenario !== undefined && (!doc.scenario || typeof doc.scenario.id !== 'string' ||
+          !/^[a-z0-9_-]{1,64}$/.test(doc.scenario.id) || typeof doc.scenario.baseline !== 'string' ||
+          doc.scenario.baseline.length > 256*1024)) || !strings(doc.fields, schema.fields) ||
         !schema.climates.includes(doc.fields['round-climate']) ||
         !schema.refrigerants.includes(doc.fields['round-refrigerant']) ||
         !records(doc.stops, schema.stops, schema.maxStops) || !records(doc.packages, schema.packages, schema.maxPackages) ||
