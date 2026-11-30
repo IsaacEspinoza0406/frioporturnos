@@ -26,7 +26,9 @@ Se ejecutaron los 14 casos existentes con sus configuraciones y perfiles locales
 - Entrada inválida: se cargó y se intentó ejecutar; la interfaz indicó que la corrida no se inició porque el fin era anterior a la salida.
 - Caso de 80 pedidos: en Aguascalientes, el primer finalista mostró 20 cumplidos, 60 pendientes y 109.05/110 kg; se visualizaron los motivos por masa. Al repetir con Hermosillo, conservando la fecha local, el primer finalista mostró 20 cumplidos y 107.97/110 kg. Esto es evidencia de una ejecución, no una conclusión general sobre los climas.
 - La confirmación para reemplazar el borrador de prueba apareció al cargar la ronda de 80.
-- Pendiente: recorrer visualmente todos los pares, proteger y restaurar una captura modificada, comprobar descarga JSON y contraste independiente del informe.
+- Borrador: se cambió la apertura de 60 a 90 segundos, apareció el aviso de configuración modificada y, tras recargar y restaurar, permanecieron los 90 segundos y el aviso.
+- Se pulsó la descarga JSON después de ejecutar la ronda restaurada, pero no se localizó el archivo en Descargas; no se considera verificada la descarga ni el contraste con el informe.
+- Pendiente: recorrer visualmente todos los pares, comprobar descarga JSON y contraste independiente del informe.
 
 ## Arranque local para el ensayo
 
