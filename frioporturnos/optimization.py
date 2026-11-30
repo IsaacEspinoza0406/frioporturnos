@@ -180,7 +180,11 @@ def mean_fitness(scores):
         return fmean(score / scale for score in scores) * scale
 
 
-def run_search(context, method="genetic", parameters=None):
+class SearchCancelled(Exception):
+    """Cancelación solicitada entre evaluaciones, sin informe parcial."""
+
+
+def run_search(context, method="genetic", parameters=None, *, progress=None, cancelled=None):
     parameters = parameters or SearchParameters()
     parameters.validate()
     if method not in ("genetic", "random"):
@@ -194,6 +198,8 @@ def run_search(context, method="genetic", parameters=None):
 
     def evaluate_one(genome):
         nonlocal valid_count, duplicates
+        if cancelled and cancelled():
+            raise SearchCancelled
         key = digest(asdict(genome))
         duplicate = key in seen_genomes
         duplicates += int(duplicate)
@@ -213,6 +219,8 @@ def run_search(context, method="genetic", parameters=None):
                     "cost_mxn": result["accounting"]["cost_mxn"] if result else None,
                     "loaded_mass_kg": result["loaded_mass_kg"] if result else None,
                     "thermal_completeness_pct": result["thermal_weighted_completeness_pct"] if result else None})
+        if progress:
+            progress(method, len(log))
         # Solo el archivo de finalistas necesita las series térmicas completas.
         # Una entrada en la población no prolonga la vida de un diseño expulsado del archivo.
         return replace(trial, result=None)
@@ -262,7 +270,7 @@ def run_search(context, method="genetic", parameters=None):
                              "Élites conservados no consumen llamadas; no hay caché ni evaluaciones ocultas."}
 
 
-def compare_searches(context, seeds=(7, 19, 41), parameters=None):
+def compare_searches(context, seeds=(7, 19, 41), parameters=None, *, progress=None, cancelled=None):
     parameters = parameters or SearchParameters()
     if not seeds or len(set(seeds)) != len(seeds):
         raise InputError("Indique semillas distintas y no vacías")
@@ -271,7 +279,11 @@ def compare_searches(context, seeds=(7, 19, 41), parameters=None):
         params = replace(parameters, seed=seed)
         pair = []
         for method in ("genetic", "random"):
-            report = run_search(context, method, params)
+            offset = len(runs) * params.budget
+            def on_progress(current_method, count):
+                progress(current_method, offset + count)
+            report = run_search(context, method, params,
+                                progress=on_progress if progress else None, cancelled=cancelled)
             runs.append(report)
             best = report["finalists"][0] if report["finalists"] else None
             summary.append({"seed": seed, "method": method,

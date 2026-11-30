@@ -164,7 +164,7 @@ class HttpTests(unittest.TestCase):
 
     def request(self, path, body=None, headers=None):
         encoded = json.dumps(body).encode() if body is not None else None
-        req = Request(self.base + path, data=encoded, headers=headers or ({"Content-Type": "application/json"} if body else {}))
+        req = Request(self.base + path, data=encoded, headers=headers or ({"Content-Type": "application/json"} if body is not None else {}))
         try:
             with urlopen(req, timeout=10) as response:
                 return response.status, response.read(), response.headers
@@ -199,6 +199,44 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(self.request("/../../README.md")[0], 404)
         self.assertEqual(self.request("/api/jobs/no-such-job")[0], 404)
         self.assertEqual(self.request("/api/saved/unknown")[0], 400)
+
+    def test_live_progress_cancel_and_previous_result_are_independent(self):
+        service = self.server.service
+        previous = service.start(REQUEST)["id"]
+        self.assertEqual(wait_done(service, previous)["state"], "completed")
+        prior_report = service.result(previous)["report"]
+        release, evaluated = threading.Event(), threading.Event()
+
+        def slow_search(*args, progress, **kwargs):
+            def hold_after_first(method, count):
+                progress(method, count)
+                evaluated.set()
+                release.wait(5)
+            return run_search(*args, progress=hold_after_first, **kwargs)
+
+        with patch("frioporturnos.webapp.run_search", side_effect=slow_search):
+            status, payload, _ = self.request("/api/jobs", REQUEST)
+            self.assertEqual(status, 202)
+            job = json.loads(payload)["id"]
+            try:
+                self.assertTrue(evaluated.wait(5))
+                code, payload, _ = self.request(f"/api/jobs/{job}")
+                state = json.loads(payload)
+                self.assertEqual((code, state["evaluations_done"], state["evaluations_total"]), (200, 1, 12))
+                self.assertNotIn("cancel_event", state)
+                self.assertEqual(self.request(f"/api/jobs/{job}/cancel", {"extra": True})[0], 400)
+                code, payload, _ = self.request(f"/api/jobs/{job}/cancel", {})
+                self.assertEqual(code, 202)
+                self.assertTrue(json.loads(payload)["cancel_requested"])
+            finally:
+                release.set()
+                final = wait_done(service, job)
+            self.assertEqual((final["state"], final["evaluations_done"]), ("cancelled", 1))
+            self.assertEqual(self.request(f"/api/jobs/{job}/result")[0], 409)
+            self.assertEqual(self.request(f"/api/jobs/{job}/cancel", {})[0], 200)
+            self.assertEqual(self.request("/api/jobs/" + "f"*32 + "/cancel", {})[0], 404)
+        self.assertIsNone(service.active)
+        self.assertEqual(service.result(previous)["report"], prior_report)
 
     def test_http_run_poll_result_and_validation(self):
         self.assertEqual(self.request("/api/jobs", {**REQUEST, "population": 0})[0], 400)

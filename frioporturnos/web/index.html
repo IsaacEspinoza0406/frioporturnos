@@ -20,6 +20,19 @@
   <button id="nav-catalog" type="button" aria-controls="catalog-panel" aria-pressed="false">Catálogo</button>
 </nav>
 <main>
+  <section id="job-monitor" class="card job-monitor" aria-label="Estado de la simulación" hidden>
+    <div>
+      <strong id="job-phase" role="status" tabindex="-1"></strong>
+      <div id="job-meter">
+        <progress id="job-progress" max="1" aria-label="Evaluaciones completadas"></progress>
+        <span id="job-progress-count" class="muted"></span>
+      </div>
+      <p id="job-monitor-error" class="muted" role="alert" hidden></p>
+    </div>
+    <button id="cancel-job" type="button" hidden>Cancelar simulación</button>
+    <button id="view-new-result" type="button" hidden>Ver resultado nuevo</button>
+    <button id="dismiss-job" type="button" hidden>Cerrar aviso</button>
+  </section>
   <section class="workspace" id="editor-panel" aria-labelledby="editor-title">
     <h2 id="editor-title" class="sr-only">Configurar ronda</h2>
     <div class="draft-bar" aria-label="Borrador de ronda">
@@ -45,6 +58,14 @@
         </section>
         <section id="packages-section" class="card editor-step" aria-labelledby="packages-title" hidden>
           <div class="editor-subhead compact-heading"><h3 id="packages-title">Pedidos <span class="record-count" id="package-count"></span></h3><button id="add-package" type="button">+ Agregar pedido</button></div>
+          <div id="package-filters" hidden>
+            <div class="editor-grid">
+              <label>Buscar por identificador<input id="package-search" type="search" maxlength="96" autocomplete="off"></label>
+              <label>Filtrar por parada<select id="package-stop-filter"></select></label>
+            </div>
+            <p id="package-matches" class="muted" role="status"></p>
+            <button id="clear-package-filters" type="button" hidden>Limpiar filtros</button>
+          </div>
           <div id="package-rows" class="record-list"></div>
         </section>
         <section id="vehicle-section" class="card editor-step" aria-labelledby="capacity-title" hidden>
@@ -117,7 +138,7 @@
   </section>
   <div class="workspace" id="results-panel" hidden>
     <section class="card result-header"><div><p id="origin" class="eyebrow">CARGANDO DEMOSTRACIÓN</p><h2 id="view-title">Diseño inicial vs. diseño optimizado</h2><p id="view-context"></p></div><a id="download" class="download-button" role="button" aria-disabled="true">Descargar informe (JSON)</a></section>
-    <section class="card"><div class="section-head"><h2>Diseños finalistas</h2><label id="run-filter">Resultado de<select id="run-selector"></select></label></div><p id="run-summary" class="muted"></p><div id="finalists" class="table-wrap"></div><p id="no-solutions" class="empty" hidden></p></section>
+    <section class="card"><div class="section-head"><h2>Diseños finalistas</h2><label id="run-filter">Resultado de<select id="run-selector"></select></label></div><p id="run-summary" class="muted"></p><div id="finalists" class="table-wrap"></div><div id="no-solutions" class="empty" hidden></div></section>
     <section class="card" id="detail-section" hidden>
       <div class="section-head"><h2>Explorar un diseño</h2><label>Diseño<select id="design-selector"></select></label></div>
       <div id="metrics" class="metrics"></div>

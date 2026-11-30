@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import sys
 import threading
 import time
@@ -17,7 +18,7 @@ from .climate_profiles import inventory as capital_inventory
 from .custom_scenarios import (CUSTOM_LIMITS, WEB_CATALOG_VERSION, CustomInputError,
                                build_custom_context, custom_catalog, custom_options, repeat_request, round_view)
 from .evaluation import InputError, InvalidDesign
-from .optimization import SearchParameters, compare_searches, run_search
+from .optimization import SearchCancelled, SearchParameters, compare_searches, run_search
 from .optimize import load_context
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -202,7 +203,9 @@ class JobService:
                 self.jobs.pop(next(iter(self.jobs)))
             self.jobs[key] = {"id": key, "state": "running", "started": time.monotonic(),
                               "parameters": progress_parameters, "catalog": context.catalog if custom else None,
-                              "message": "Evaluando diseños en segundo plano"}
+                              "message": "Evaluando diseños en segundo plano", "method": "genetic", "evaluations_done": 0,
+                              "evaluations_total": params.budget * (2 if data["action"] == "compare" else 1),
+                              "cancel_requested": False, "cancel_event": threading.Event()}
         thread = threading.Thread(target=self._run,
                                   args=(key, data.copy(), params, context, custom, climate_comparison), daemon=True)
         try:
@@ -216,13 +219,20 @@ class JobService:
 
     def _run(self, key, data, params, context, custom, climate_comparison):
         update = {"state": "error", "message": "La corrida se interrumpió"}
+        event = self.jobs[key]["cancel_event"]
+        def progress(method, count):
+            with self.lock:
+                self.jobs[key].update(method=method, evaluations_done=count)
+        monitor = {"progress": progress, "cancelled": event.is_set}
         try:
             if data["action"] == "compare":
-                report = compare_searches(context, (params.seed,), params)
+                report = compare_searches(context, (params.seed,), params, **monitor)
                 runs = report["runs"]
             else:
-                report = run_search(context, "genetic", params)
+                report = run_search(context, "genetic", params, **monitor)
                 runs = [report]
+            if event.is_set():
+                raise SearchCancelled
             reference = None if custom else context.evaluate_candidate(context.template)
             elapsed = time.monotonic() - self.jobs[key]["started"]
             label = "Nueva ejecución · ronda personalizada" if custom else "Nueva ejecución · parámetros seleccionados"
@@ -235,26 +245,43 @@ class JobService:
             update = {"state": "no_solutions" if no_solutions else "completed", "view": view,
                       "elapsed_seconds": elapsed,
                       "message": "Corrida terminada sin diseños válidos" if no_solutions else "Corrida completada"}
+        except SearchCancelled:
+            pass  # El estado terminal se decide bajo el mismo candado que la solicitud.
         except Exception as exc:
             # El error queda separado de un resultado sin soluciones.
             update.update(error_type=type(exc).__name__, message=f"No se pudo completar la corrida: {exc}")
         finally:
             with self.lock:
+                if event.is_set():
+                    update = {"state": "cancelled", "message": "Simulación cancelada"}
+                update.setdefault("elapsed_seconds", time.monotonic() - self.jobs[key]["started"])
                 self.jobs[key].update(update)
                 self.active = None
+
+    def cancel(self, key):
+        with self.lock:
+            job = self.jobs.get(key)
+            if job is None:
+                raise KeyError("Corrida no encontrada")
+            if job["state"] == "running":
+                job["cancel_event"].set()
+                job.update(cancel_requested=True, message="Cancelando al terminar la evaluación en curso")
+        return self.status(key)
 
     def status(self, key):
         with self.lock:
             job = self.jobs.get(key)
             if job is None:
                 raise KeyError("Corrida no encontrada o expirada; descargue el JSON para conservarla")
-            return {**{k: v for k, v in job.items() if k not in ("view", "started", "catalog")},
+            return {**{k: v for k, v in job.items() if k not in ("view", "started", "catalog", "cancel_event")},
                     "elapsed_seconds": job.get("elapsed_seconds", time.monotonic() - job["started"])}
 
     def result(self, key):
         with self.lock:
             if key not in self.jobs:
                 raise KeyError("Corrida no encontrada")
+            if self.jobs[key]["state"] == "cancelled":
+                raise BusyError("La simulación se canceló sin generar informe")
             if "view" not in self.jobs[key]:
                 raise BusyError("El resultado todavía no está disponible")
             return self.jobs[key]["view"]
@@ -381,7 +408,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             self.local_request()
-            if self.path != "/api/jobs":
+            cancel = re.fullmatch(r"/api/jobs/([a-f0-9]{32})/cancel", self.path)
+            if self.path != "/api/jobs" and cancel is None:
                 return self.json({"error": "Recurso no encontrado"}, 404)
             length = int(self.headers.get("Content-Length", 0))
             if length > MAX_JOB_BODY:
@@ -391,7 +419,14 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get_content_type() != "application/json":
                 raise InputError("Envíe los parámetros como application/json")
             data = json.loads(self.rfile.read(length).decode("utf-8"))
+            if cancel:
+                if data != {}:
+                    raise InputError("La cancelación no acepta parámetros")
+                status = self.server.service.cancel(cancel[1])
+                return self.json(status, 202 if status["state"] == "running" else 200)
             return self.json(self.server.service.start(data), 202)
+        except KeyError as exc:
+            self.json({"error": str(exc)}, 404)
         except CustomInputError as exc:
             self.json({"error": str(exc), "field": exc.field}, 400)
         except RecursionError:
