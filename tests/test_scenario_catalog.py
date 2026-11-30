@@ -9,11 +9,11 @@ from frioporturnos.optimization import run_search
 
 
 class ScenarioCatalogTests(unittest.TestCase):
-    def test_thirteen_unique_and_valid_names(self):
+    def test_fourteen_unique_and_valid_names(self):
         data = scenario_list()
-        self.assertEqual(len(data), 13)
-        self.assertEqual(len({x["id"] for x in data}), 13)
-        self.assertEqual(sum(x["category"] == "simulation" for x in data), 12)
+        self.assertEqual(len(data), 14)
+        self.assertEqual(len({x["id"] for x in data}), 14)
+        self.assertEqual(sum(x["category"] == "simulation" for x in data), 13)
         for item in data:
             self.assertTrue(all(item[field] for field in ("pair", "title", "objective", "change", "observe")))
             self.assertTrue(item["request"]["climate"].startswith("mx-"))
@@ -52,6 +52,15 @@ class ScenarioCatalogTests(unittest.TestCase):
         self.assertEqual(get_scenario("clima-toluca")["request"]["climate"], "mx-15")
         self.assertEqual(get_scenario("clima-hermosillo")["request"]["climate"], "mx-26")
 
+    def test_two_stop_demo_has_separate_deliveries_and_documented_budget(self):
+        item = get_scenario("dos-paradas-dos-compartimentos")
+        round_ = item["request"]["round"]
+        self.assertEqual([stop["id"] for stop in round_["stops"]], ["Parada-A", "Parada-B"])
+        self.assertEqual({package["stop_id"] for package in round_["packages"]}, {"Parada-A", "Parada-B"})
+        self.assertEqual((item["request"]["seed"], item["request"]["population"],
+                          item["request"]["budget"]), (5, 30, 300))
+        self.assertIn("C1 y C2", item["observe"])
+
 
 class OptionalRealProfilesTests(unittest.TestCase):
     @classmethod
@@ -78,6 +87,11 @@ class OptionalRealProfilesTests(unittest.TestCase):
                     self.assertTrue(any(p["id"] == "Pedido-01" and p["reason"] == "horario" for p in pending))
                 if item["id"] == "capacidad-limitada":
                     self.assertTrue(any(p["reason"] == "masa" for p in report["finalists"][0]["evaluation"]["pending"]))
+                if item["id"] == "dos-paradas-dos-compartimentos":
+                    self.assertTrue(any(
+                        {p["compartment"] for p in final["evaluation"]["loaded"]} == {1, 2} and
+                        {event["stop_id"] for event in final["evaluation"]["events"] if event["type"] == "opening"}
+                        == {"Parada-A", "Parada-B"} for final in report["finalists"]))
 
 
 if __name__ == "__main__":

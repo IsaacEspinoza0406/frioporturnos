@@ -71,6 +71,15 @@ class WebRedesignContract(unittest.TestCase):
         self.assertIn("date.value=data.scenario.departure.slice(0,10)", script)
         self.assertIn("se conserva; el perfil seleccionado no tiene cobertura", script)
 
+    def test_finalist_dimensions_and_method_descriptions(self):
+        script = (HTML.parent / "app.js").read_text(encoding="utf-8")
+        self.assertIn("num(c.exterior.length,1)", script)
+        self.assertIn("num(c.exterior.width,1)", script)
+        self.assertIn("num(c.exterior.height,1)", script)
+        self.assertIn("run.method==='genetic'", script)
+        self.assertIn("sin selección por torneo, cruce, mutación ni elitismo", script)
+        self.assertIn("Compartimentos con pedidos", script)
+
     def test_six_navigation_controls_identify_real_sections(self):
         for name, target in {"editor": "route-section", "packages": "packages-section", "vehicle": "vehicle-section", "execute": "execute-section", "results": "results-panel", "catalog": "catalog-panel"}.items():
             with self.subTest(name=name):
