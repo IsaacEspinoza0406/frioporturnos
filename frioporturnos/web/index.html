@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>FríoPorTurnos · Laboratorio de reparto</title>
   <link rel="stylesheet" href="/app.css">
+  <script src="/round-draft.js" defer></script>
   <script src="/editor.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
@@ -21,15 +22,20 @@
 <main>
   <section class="workspace" id="editor-panel" aria-labelledby="editor-title">
     <h2 id="editor-title" class="sr-only">Configurar ronda</h2>
+    <div class="draft-bar" aria-label="Borrador de ronda">
+      <p id="draft-status" class="muted" role="status"></p>
+      <button id="restore-draft" type="button" hidden>Restaurar borrador</button>
+      <button id="new-round" type="button" disabled>Nueva ronda</button>
+    </div>
     <form id="custom-form" novalidate>
       <fieldset id="custom-controls" disabled><legend class="sr-only">Datos para la corrida personalizada</legend>
         <section id="route-section" class="card editor-step" aria-labelledby="route-title">
           <div class="step-head"><span class="step-number" aria-hidden="true">01</span><div><h3 id="route-title">Clima y ruta</h3><p>El algoritmo no cambia tus paradas ni sus horarios.</p></div></div>
           <div class="editor-grid">
             <label>Capital de referencia<select id="round-climate" data-path="climate" required aria-describedby="climate-status"></select></label>
-            <label>Fecha y hora de salida<input id="round-departure" type="datetime-local" step="1" data-path="round.departure" required></label>
+            <label>Fecha y hora de salida<input id="round-departure" aria-describedby="climate-status" type="datetime-local" step="1" data-path="round.departure" required></label>
             <label id="departure-offset-label" class="time-offset-label" hidden>Desfase UTC (hora repetida)<select id="departure-offset" aria-label="Desfase UTC para salida" required></select></label>
-            <label>Fin de la ronda<input id="round-end" type="datetime-local" step="1" data-path="round.end" required></label>
+            <label>Fin de la ronda<input id="round-end" aria-describedby="climate-status" type="datetime-local" step="1" data-path="round.end" required></label>
             <label id="end-offset-label" class="time-offset-label" hidden>Desfase UTC (hora repetida)<select id="end-offset" aria-label="Desfase UTC para fin" required></select></label>
           </div>
           <p id="climate-status" class="muted" role="status"></p>

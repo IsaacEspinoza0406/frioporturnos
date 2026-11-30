@@ -342,6 +342,7 @@ class Handler(BaseHTTPRequestHandler):
             path = urlsplit(self.path).path
             static_files = {"/": ("index.html", "text/html; charset=utf-8"),
                             "/app.js": ("app.js", "application/javascript; charset=utf-8"),
+                            "/round-draft.js": ("round-draft.js", "application/javascript; charset=utf-8"),
                             "/editor.js": ("editor.js", "application/javascript; charset=utf-8"),
                             "/app.css": ("app.css", "text/css; charset=utf-8")}
             if path in static_files:
