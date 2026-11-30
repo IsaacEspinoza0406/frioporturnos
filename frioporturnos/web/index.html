@@ -11,12 +11,15 @@
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">❄</span><div><h1>FríoPorTurnos</h1><p>Laboratorio de reparto refrigerado</p></div></div><span class="pill">LOCAL · SIN INTERNET</span></header>
 <nav class="bench-nav" aria-label="Espacios de trabajo">
-  <button id="nav-editor" type="button" aria-controls="editor-panel" aria-pressed="true">Configurar ronda</button>
+  <button id="nav-editor" type="button" aria-controls="route-section" aria-pressed="true">01 · Ronda</button>
+  <button id="nav-packages" type="button" aria-controls="packages-section" aria-pressed="false">02 · Pedidos</button>
+  <button id="nav-vehicle" type="button" aria-controls="vehicle-section" aria-pressed="false">03 · Vehículo</button>
+  <button id="nav-execute" type="button" aria-controls="execute-section" aria-pressed="false">04 · Ejecutar</button>
   <button id="nav-results" type="button" aria-controls="results-panel" aria-pressed="false">Resultados</button>
   <button id="nav-catalog" type="button" aria-controls="catalog-panel" aria-pressed="false">Catálogo</button>
 </nav>
 <main>
-  <aside>
+  <aside id="preset-section" hidden>
     <section class="card"><p class="eyebrow">EXPOSICIÓN</p><h2>Demostraciones listas</h2><p>Abre resultados guardados y comprobados, sin esperar una búsqueda.</p>
       <div id="saved-buttons" class="button-stack"></div>
     </section>
@@ -43,7 +46,7 @@
     </header>
     <form id="custom-form" novalidate>
       <fieldset id="custom-controls" disabled><legend class="sr-only">Datos para la corrida personalizada</legend>
-        <section class="card editor-step" aria-labelledby="route-title">
+        <section id="route-section" class="card editor-step" aria-labelledby="route-title">
           <div class="step-head"><span class="step-number" aria-hidden="true">01</span><div><h3 id="route-title">Clima y ruta</h3><p>Fechas completas: la ronda puede cruzar medianoche si el histórico tiene cobertura.</p></div></div>
           <div class="editor-grid">
             <label>Capital y perfil climático<select id="round-climate" data-path="climate" required aria-describedby="round-coverage climate-status"></select></label>
@@ -60,13 +63,13 @@
           <div class="editor-subhead"><h4>Secuencia de paradas <span class="record-count" id="stop-count"></span></h4><button id="add-stop" type="button">+ Agregar parada</button></div>
           <div id="stop-rows" class="record-list"></div>
         </section>
-        <section class="card editor-step" aria-labelledby="packages-title">
+        <section id="packages-section" class="card editor-step" aria-labelledby="packages-title" hidden>
           <div class="step-head"><span class="step-number" aria-hidden="true">02</span><div><h3 id="packages-title">Pedidos y ventanas</h3><p>La prioridad pondera las entregas. La ventana y los límites en °C son restricciones de cada pedido.</p></div></div>
           <div class="editor-subhead"><h4>Manifiesto de carga <span class="record-count" id="package-count"></span></h4><button id="add-package" type="button">+ Agregar pedido</button></div>
           <div class="copy-tools"><label for="copy-count">Copias por duplicación</label><input id="copy-count" type="number" min="1" step="1" value="1" aria-describedby="copy-note"><span id="copy-note">Cada copia recibe un identificador propio y se puede editar.</span></div>
           <div id="package-rows" class="record-list"></div>
         </section>
-        <section class="card editor-step" aria-labelledby="capacity-title">
+        <section id="vehicle-section" class="card editor-step" aria-labelledby="capacity-title" hidden>
           <div class="step-head"><span class="step-number" aria-hidden="true">03</span><div><h3 id="capacity-title">Capacidad del vehículo</h3><p>La masa máxima incluye el contenedor, el refrigerante y los pedidos cargados.</p></div></div>
           <div class="editor-grid">
             <label>Largo disponible (cm)<input id="vehicle-length" type="number" data-path="round.vehicle.space.length" min="120" step="any" value="200" required></label>
@@ -78,7 +81,7 @@
           </div>
           <p class="muted">El tipo se mantiene fijo en la ronda; la búsqueda decide cuánto colocar en cada compartimento. <button class="inline-button" id="view-catalog" type="button">Consultar fichas del catálogo</button></p>
         </section>
-        <section class="card editor-step" aria-labelledby="optimization-title">
+        <section id="execute-section" class="card editor-step" aria-labelledby="optimization-title" hidden>
           <div class="step-head"><span class="step-number" aria-hidden="true">04</span><div><h3 id="optimization-title">Criterios de búsqueda</h3><p>Los pesos y referencias son iguales para los dos métodos de una comparación.</p></div></div>
           <div class="editor-grid">
             <label>Peso de completitud<input id="weight-completeness" type="number" data-path="fitness.completeness_weight" min="0.000001" step="any" value="1" required></label>
@@ -96,7 +99,7 @@
             </div>
           </details>
         </section>
-        <div class="editor-submit">
+        <div class="editor-submit" hidden>
           <button id="custom-run" class="primary" type="submit" value="genetic">Ejecutar algoritmo genético</button>
           <button id="custom-compare" type="submit" value="compare">Comparar con búsqueda aleatoria</button>
         </div>
@@ -141,11 +144,11 @@
       <h3>Paquetes pendientes</h3><div id="pending" class="table-wrap"></div>
       <h3>Temperatura hasta la entrega</h3><label class="compact">Paquete cargado<select id="package-selector"></select></label>
       <p id="thermal-note"></p><div id="thermal-chart" class="svg-wrap"></div>
-      <p class="legend">Azul: temperatura del paquete · rojo discontinuo: límites · ámbar: aperturas de su compartimento · verde: entrega · cruz roja: primera desviación.</p>
+      <p class="legend">Línea continua: temperatura · línea horizontal discontinua: límites · línea vertical discontinua: apertura · línea vertical punteada: entrega · cruz: primera desviación.</p>
       <details><summary>Refrigerante: energía finita por compartimento</summary><div id="coolant" class="table-wrap"></div></details>
     </section>
-    <section class="card"><h2 id="history-title">Evolución de la aptitud</h2><p>Azul: mejor válido de la población · violeta: promedio de válidos. Un hueco significa que no hubo válidos.</p><div id="history-chart" class="svg-wrap"></div><div id="history-table" class="table-wrap"></div></section>
-    <section class="card" id="common-history-section" hidden><h2>Mejor aptitud acumulada por evaluaciones</h2><p>Azul: AG · ámbar: aleatoria. Cada curva usa sus evaluaciones acumuladas como eje común. Los inválidos y duplicados consumen presupuesto en ambos métodos.</p><div id="common-history" class="svg-wrap"></div></section>
+    <section class="card"><h2 id="history-title">Evolución de la aptitud</h2><p>Línea continua: mejor válido de la población · línea discontinua: promedio de válidos. Un hueco significa que no hubo válidos.</p><div id="history-chart" class="svg-wrap"></div><div id="history-table" class="table-wrap"></div></section>
+    <section class="card" id="common-history-section" hidden><h2>Mejor aptitud acumulada por evaluaciones</h2><p>Línea continua: primer método · línea discontinua: segundo método; consulta la tabla para identificar cada uno. Cada curva usa sus evaluaciones acumuladas como eje común. Los inválidos y duplicados consumen presupuesto en ambos métodos.</p><div id="common-history" class="svg-wrap"></div></section>
     <footer>FríoPorTurnos · Fundamentos de Inteligencia Artificial · Laboratorio local</footer>
   </div>
 </main>
