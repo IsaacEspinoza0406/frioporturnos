@@ -352,7 +352,11 @@ class EnhancedIntegrationTests(unittest.TestCase):
     def test_html_contains_variant_selectors(self):
         html = (ROOT / "frioporturnos" / "web" / "index.html").read_text(encoding="utf-8")
         self.assertIn('id="custom-algorithm-variant"', html)
+        self.assertIn('id="custom-packing-policy"', html)
+        self.assertIn('id="custom-capacity-model"', html)
         self.assertIn('id="algorithm-variant"', html)
+        self.assertIn('id="packing-policy"', html)
+        self.assertIn('id="capacity-model"', html)
         self.assertIn('id="apply-enhanced-budget"', html)
 
     def test_dynamic_thermal_capacitance_scales_with_geometry(self):

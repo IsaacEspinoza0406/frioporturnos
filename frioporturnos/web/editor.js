@@ -35,7 +35,7 @@ const roundEditor = (() => {
   ];
   const draftFields=['round-climate','round-refrigerant','round-departure','round-end','departure-offset','end-offset',
     'vehicle-length','vehicle-width','vehicle-height','vehicle-mass','vehicle-coolant','weight-completeness',
-    'weight-cost','weight-mass','reference-cost','reference-mass','custom-algorithm-variant','custom-seed','custom-population','custom-budget'];
+    'weight-cost','weight-mass','reference-cost','reference-mass','custom-algorithm-variant','custom-packing-policy','custom-capacity-model','custom-seed','custom-population','custom-budget'];
   let draftStore, pendingDraft, currentZone, dirty=false, scenarioInfo=null, scenarioBaseline=null;
   const zoneFormats=new Map(), offsetCache=new Map();
   const packageFilterThreshold=10;
@@ -228,6 +228,8 @@ const roundEditor = (() => {
     $id('round-climate').value=(climates.find(profile=>profile.downloaded)||climates[0]).id;
     $id('round-refrigerant').selectedIndex=0;
     if($id('custom-algorithm-variant')) $id('custom-algorithm-variant').value='classic';
+    if($id('custom-packing-policy')) $id('custom-packing-policy').value='preference_genes';
+    if($id('custom-capacity-model')) $id('custom-capacity-model').value='fixed';
     refreshVariantHint();
     nextKey=1;stops=[];packages=[];
     $id('stop-rows').replaceChildren();$id('package-rows').replaceChildren();
@@ -571,6 +573,8 @@ const roundEditor = (() => {
         mass_reference_kg:number('reference-mass'),cost_reference_mxn:number('reference-cost'),
       },
       algorithm_variant:value('custom-algorithm-variant')||'classic',
+      packing_policy:value('custom-packing-policy')||'preference_genes',
+      capacity_model:value('custom-capacity-model')||'fixed',
       seed:number('custom-seed'),population:number('custom-population'),budget:number('custom-budget'),action,
     };
     return request;
@@ -647,6 +651,10 @@ const roundEditor = (() => {
     choices($id('round-refrigerant'),Object.entries(catalog.refrigerants).map(([id,item])=>[id,item.label]));
     const variants=(config.algorithm_variants||[['classic','Clásico · Fase 3'],['enhanced','Mejorado · SBX y diversidad']]).map(v=>Array.isArray(v)?v:[v.id,v.label]);
     choices($id('custom-algorithm-variant'),variants,'classic');
+    const policies=(config.packing_policies||[['preference_genes','Evolución de claves continuas (estándar)'],['bilevel','Bi-nivel voraz (prioridad y volumen determinista)']]).map(v=>Array.isArray(v)?v:[v.id,v.label]);
+    choices($id('custom-packing-policy'),policies,'preference_genes');
+    const capacityModels=(config.capacity_models||[['fixed','Fija · 8,000 J/K (académica original)'],['dynamic','Dinámica · función del volumen interior y paredes']]).map(v=>Array.isArray(v)?v:[v.id,v.label]);
+    choices($id('custom-capacity-model'),capacityModels,'fixed');
     $id('custom-algorithm-variant').addEventListener('change',()=>{refreshVariantHint();});
     $id('custom-budget').addEventListener('input',()=>{refreshVariantHint();});
     $id('apply-enhanced-budget').addEventListener('click',()=>{

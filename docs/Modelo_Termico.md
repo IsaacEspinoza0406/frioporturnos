@@ -53,11 +53,18 @@ llamar al evaluador original. No mezcla ambas estimaciones.
 
 ## Nodos y conductancias
 
-Hay dos nodos uniformes de compartimento, cada uno con capacidad efectiva
-`C_comp = 8000 J/K`. Esta representa aire y parte de la inercia de paredes y
-estructura; no se añade a la masa de transporte. No es una propiedad derivada
-de una ficha técnica. Cada paquete tiene su propio nodo, con su temperatura
-inicial de entrada y `C_p = masa_p × 2000 J/(kg K)`.
+Hay dos nodos uniformes de compartimento. El modelo admite dos modos de capacitancia:
+- **Modelo fijo (`capacity_model: "fixed"`, predeterminado):** Cada compartimento tiene capacidad
+  efectiva fija `C_comp = 8000 J/K`. Esta representa aire y parte de la inercia de paredes y
+  estructura; conserva compatibilidad exacta con los informes y pruebas de Fase 2 y 3.
+- **Modelo dinámico (`capacity_model: "dynamic"`):** La capacidad se calcula a partir del volumen
+  interior real y de la inercia sensible de la capa interna de aislamiento:
+  `C_comp,i = ρ_aire × c_p,aire × V_int,i + A_int,i × t_eff × ρ_cuerpo × c_p,aislante`
+  con `ρ_aire = 1.25 kg/m³`, `c_p,aire = 1005 J/(kg K)`, `c_p,aislante = 1400 J/(kg K)`
+  y `t_eff = min(0.015 m, t_cuerpo / 3)`. Escala la inercia térmica proporcionalmente
+  al tamaño de cabina diseñado.
+
+Cada paquete tiene su propio nodo, con su temperatura inicial de entrada y `C_p = masa_p × 2000 J/(kg K)`.
 
 Se usan superficies exteriores para el intercambio con ambiente y una superficie
 interior para el divisor. Los espesores se convierten de mm a m:

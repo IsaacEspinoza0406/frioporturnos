@@ -158,5 +158,15 @@ Para mitigar las patologías de muestreo del algoritmo genético clásico (conve
 - Un candidato válido sólo ingresa al archivo si $d(A, B) \ge d_{\min} = 0.08$ respecto a todos los miembros existentes con aptitud superior o igual, o si su aptitud supera la del miembro más cercano en el nicho. Esto garantiza que los finalistas reportados ofrezcan alternativas de ingeniería genuinamente diferenciadas y no variantes idénticas a escala milimétrica.
 
 ### 5. Presupuesto sugerido y activación
-- CLI: `--variant enhanced --evaluations 500` en [`frioporturnos/optimize.py`](../frioporturnos/optimize.py).
+- CLI: `--variant enhanced --budget 500` en [`frioporturnos/optimize.py`](../frioporturnos/optimize.py).
 - API Web / Editor: Parámetro `"algorithm_variant": "enhanced"` en la solicitud JSON enviada a `/api/solve`. Se expone el botón de presupuesto sugerido (500 evaluaciones) en la interfaz gráfica.
+
+### 6. Desacoplamiento algorítmico bi-nivel (`packing_policy`)
+- **Evolución estándar (`preference_genes`, predeterminado):** Los $n$ genes de empaque $r_{9 \dots 9+n-1} \in [0, 1]$ evolucionan conjuntamente con la caja mediante mutación y cruce, ordenándose con `argsort`.
+- **Modo bi-nivel (`bilevel`):** Desacopla la optimización continua de la estiba combinatoria 3D. Se calcula un vector de claves de preferencia determinista y voraz $k_p^* \in [0.02, 1.0]$ ordenado por $(-\text{prioridad}, -\text{volumen}, \text{id})$. Los operadores SBX y mutación actúan estrictamente sobre los 9 genes físicos y 3 materiales, reduciendo la dimensionalidad activa de $12 + n$ a 12 variables constantes y eliminando la deriva neutral en el ordenamiento de carga.
+- Activación en CLI: `--packing-policy bilevel`. En API JSON: `"packing_policy": "bilevel"`.
+
+### 7. Modelo de capacitancia térmica (`capacity_model`)
+- **Fija (`fixed`, predeterminada):** $C_{\text{comp}} = 8\,000\text{ J/K}$ por compartimento. Conserva idénticas las huellas SHA-256 de auditoría histórica de Fase 3.
+- **Dinámica (`dynamic`):** $C_{\text{comp}, i}$ se calcula dinámicamente según el volumen interior y la masa superficial interna de las paredes, escalando la inercia térmica en función del tamaño del contenedor diseñado.
+- Activación en CLI: `--capacity-model dynamic`. En API JSON: `"capacity_model": "dynamic"`.

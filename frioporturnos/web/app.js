@@ -124,6 +124,8 @@ async function openSaved(id, navigate=true){
    $('scenario').value=data.scenario_id;scenarioChanged();$('climate').value=data.climate_id;inputContext();
    $('seed').value=data.default_seed;$('population').value=run.parameters.population_size;$('budget').value=run.parameters.budget;
    if($('algorithm-variant')) $('algorithm-variant').value=run.parameters.algorithm_variant||'classic';
+   if($('packing-policy')) $('packing-policy').value=run.parameters.packing_policy||'preference_genes';
+   if($('capacity-model')) $('capacity-model').value=run.parameters.capacity_model||'fixed';
    jobStatus('Resultado guardado abierto. Ejecutar iniciará una búsqueda nueva con los campos seleccionados.','preset');
    if(navigate) setPanel('results',true);
  }catch(e){error(e.message);}finally{setBusy(false);}
@@ -132,7 +134,9 @@ function execute(action){
  if(busy||!$('run-form').reportValidity())return;
  return startJob({scenario:$('scenario').value,climate:$('climate').value,seed:Number($('seed').value),
    population:Number($('population').value),budget:Number($('budget').value),
-   algorithm_variant:$('algorithm-variant')?.value||'classic',action},'preset');
+   algorithm_variant:$('algorithm-variant')?.value||'classic',
+   packing_policy:$('packing-policy')?.value||'preference_genes',
+   capacity_model:$('capacity-model')?.value||'fixed',action},'preset');
 }
 function monitorError(message=''){
  $('job-monitor-error').textContent=message;
@@ -528,6 +532,8 @@ async function init(){try{
  $('show-repeat-climate').addEventListener('click',()=>selectClimateResult('repeat'));
  options=await api('/api/options');setOptions('scenario',options.scenarios.map(s=>[s.id,s.label]),'demo');scenarioChanged();
  setOptions('algorithm-variant',(options.algorithm_variants||[{id:'classic',label:'Clásico · Fase 3'},{id:'enhanced',label:'Mejorado · SBX y diversidad'}]).map(v=>[v.id,v.label]),'classic');
+ setOptions('packing-policy',(options.packing_policies||[{id:'preference_genes',label:'Evolución de claves continuas'},{id:'bilevel',label:'Bi-nivel voraz'}]).map(v=>[v.id,v.label]),'preference_genes');
+ setOptions('capacity-model',(options.capacity_models||[{id:'fixed',label:'Fija · 8,000 J/K'},{id:'dynamic',label:'Dinámica'}]).map(v=>[v.id,v.label]),'fixed');
  for(const saved of options.saved){const b=document.createElement('button');b.type='button';b.textContent=saved.label;b.addEventListener('click',()=>openSaved(saved.id));$('saved-buttons').append(b);}
  $('scenario').addEventListener('change',scenarioChanged);$('climate').addEventListener('change',inputContext);
  $('run-form').addEventListener('submit',e=>{e.preventDefault();execute('genetic');});$('compare-button').addEventListener('click',()=>execute('compare'));

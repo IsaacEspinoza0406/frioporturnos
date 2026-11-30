@@ -100,6 +100,8 @@
             <summary>Parámetros avanzados</summary>
             <div class="editor-grid">
               <label>Variante del algoritmo<select id="custom-algorithm-variant" data-path="algorithm_variant"></select></label>
+              <label>Política de empaque<select id="custom-packing-policy" data-path="packing_policy"></select></label>
+              <label>Modelo de capacitancia<select id="custom-capacity-model" data-path="capacity_model"></select></label>
               <label>Referencia de costo (MXN)<input id="reference-cost" type="number" data-path="fitness.cost_reference_mxn" min="0.000001" step="any" value="10000" required></label>
               <label>Referencia de masa (kg)<input id="reference-mass" type="number" data-path="fitness.mass_reference_kg" min="0.000001" step="any" value="110" required></label>
               <label>Semilla de búsqueda<input id="custom-seed" type="number" data-path="seed" min="0" max="4294967295" step="1" value="41" required></label>
@@ -139,6 +141,8 @@
         <div class="fields"><label>Semilla<input id="seed" type="number" min="0" max="4294967295" value="41" required></label><label>Población<input id="population" type="number" min="2" max="100" value="20" required></label></div>
         <label>Evaluaciones por método<input id="budget" type="number" min="1" max="2000" value="120" required></label>
         <label>Variante del algoritmo<select id="algorithm-variant"></select></label>
+        <label>Política de empaque<select id="packing-policy"></select></label>
+        <label>Modelo de capacitancia<select id="capacity-model"></select></label>
         <button type="submit" class="primary" id="run-button">Optimizar este ejemplo</button>
         <button type="button" id="compare-button">Comparar métodos en este ejemplo</button>
       </fieldset></form>

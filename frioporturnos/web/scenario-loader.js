@@ -13,6 +13,8 @@ const scenarioLoader = (() => {
       'weight-completeness':f.completeness_weight,'weight-cost':f.cost_weight,'weight-mass':f.mass_weight,
       'reference-cost':f.cost_reference_mxn,'reference-mass':f.mass_reference_kg,
       'custom-algorithm-variant':request.algorithm_variant||'classic',
+      'custom-packing-policy':request.packing_policy||'preference_genes',
+      'custom-capacity-model':request.capacity_model||'fixed',
       'custom-seed':request.seed,'custom-population':request.population,'custom-budget':request.budget,
     };
     for(const key of Object.keys(fields)) fields[key]=String(fields[key]);
