@@ -28,6 +28,8 @@ Se ejecutaron los 14 casos existentes con sus configuraciones y perfiles locales
 - La confirmación para reemplazar el borrador de prueba apareció al cargar la ronda de 80.
 - Borrador: se cambió la apertura de 60 a 90 segundos, apareció el aviso de configuración modificada y, tras recargar y restaurar, permanecieron los 90 segundos y el aviso.
 - Se pulsó la descarga JSON después de ejecutar la ronda restaurada, pero no se localizó el archivo en Descargas; no se considera verificada la descarga ni el contraste con el informe.
+- Se ejecutó de nuevo el caso de dos paradas mediante HTTP y se recuperó el JSON del endpoint de descarga. El verificador del proyecto reprodujo sus finalistas (`all_verified: true`); el primer finalista coincide con la pantalla observada: aptitud 0.8566, costo 2,839.54 MXN, masa 32.03 kg, dimensiones 216.7 × 121.6 × 108.6 cm y 2 de 2 pedidos. Este verificador comparte el modelo del proyecto: no valida independientemente su física. La descarga mediante el navegador sigue sin comprobarse como archivo guardado.
+- Arranque fresco en puerto 8018 con Python 3.11: `/api/options` respondió con 14 configuraciones y 32 capitales; se detuvo únicamente el servidor de prueba. Suite: 129 pruebas Python y 7 JavaScript aprobadas.
 - Pendiente: recorrer visualmente todos los pares, comprobar descarga JSON y contraste independiente del informe.
 
 ## Arranque local para el ensayo
