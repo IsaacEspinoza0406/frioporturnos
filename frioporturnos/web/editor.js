@@ -36,7 +36,7 @@ const roundEditor = (() => {
   const draftFields=['round-climate','round-refrigerant','round-departure','round-end','departure-offset','end-offset',
     'vehicle-length','vehicle-width','vehicle-height','vehicle-mass','vehicle-coolant','weight-completeness',
     'weight-cost','weight-mass','reference-cost','reference-mass','custom-seed','custom-population','custom-budget'];
-  let draftStore, pendingDraft, currentZone, dirty=false;
+  let draftStore, pendingDraft, currentZone, dirty=false, scenarioInfo=null, scenarioBaseline=null;
   const zoneFormats=new Map(), offsetCache=new Map();
   const packageFilterThreshold=10;
 
@@ -162,10 +162,45 @@ const roundEditor = (() => {
   }
   function draftMessage(message){$id('draft-status').textContent=message;}
   function captureDraft(){
-    return {version:1,fields:Object.fromEntries(draftFields.map(id=>[id,value(id)])),stops,packages};
+    const doc={version:1,fields:Object.fromEntries(draftFields.map(id=>[id,value(id)])),stops,packages};
+    if(scenarioInfo&&scenarioBaseline)doc.scenario={id:scenarioInfo.id,baseline:scenarioBaseline};
+    return doc;
+  }
+  function draftSignature(){
+    const doc=captureDraft();
+    return JSON.stringify({fields:doc.fields,stops:doc.stops,packages:doc.packages});
+  }
+  function refreshScenarioContext(){
+    $id('scenario-context').hidden=!scenarioInfo;
+    if(!scenarioInfo)return;
+    $id('scenario-loaded-title').textContent=scenarioInfo.title;
+    $id('scenario-loaded-purpose').textContent=scenarioInfo.objective;
+    $id('scenario-loaded-change').textContent=scenarioInfo.change+' '+scenarioInfo.observe;
+    $id('scenario-modified').textContent=draftSignature()===scenarioBaseline
+      ?'Configuración original del escenario.':'Configuración modificada respecto al escenario original.';
+  }
+  function applyDraft(draft) {
+    for(const id of draftFields) if(!id.endsWith('-offset')) $id(id).value=draft.fields[id];
+    for(const [id,label,offset] of timeInputs) refreshStaticOffset(id,label,offset,draft.fields[offset]);
+    stops=draft.stops;packages=draft.packages;
+    nextKey=1+Math.max(...[...stops,...packages].map(row=>Number(row.key)));
+    $id('stop-rows').replaceChildren();$id('package-rows').replaceChildren();
+    configureSelectedClimate();renderRows(stops[0].key);renderRows(packages[0].key);
+    note('');
+  }
+  function loadScenario(item){
+    if((dirty||pendingDraft)&&!window.confirm('¿Reemplazar la ronda actual y el borrador guardado con este escenario?'))return false;
+    const draft=scenarioLoader.convert(item.request);
+    pendingDraft=null;$id('restore-draft').hidden=true;
+    scenarioInfo=item;scenarioBaseline=null;
+    applyDraft(draft);
+    scenarioBaseline=draftSignature();
+    refreshScenarioContext();saveDraft();
+    return true;
   }
   function saveDraft(){
     dirty=true;
+    refreshScenarioContext();
     if(pendingDraft){draftMessage('Hay un borrador anterior sin restaurar. Estos cambios aún no se guardan.');return;}
     try {
       if(!draftStore) throw new Error();
@@ -210,12 +245,10 @@ const roundEditor = (() => {
       if(!pendingDraft || (dirty&&!window.confirm('¿Reemplazar los cambios de esta página con el borrador guardado?'))) return;
       const draft=pendingDraft;
       pendingDraft=null;restore.hidden=true;dirty=false;
-      for(const id of draftFields) if(!id.endsWith('-offset')) $id(id).value=draft.fields[id];
-      for(const [id,label,offset] of timeInputs) refreshStaticOffset(id,label,offset,draft.fields[offset]);
-      stops=draft.stops;packages=draft.packages;
-      nextKey=1+Math.max(...[...stops,...packages].map(row=>Number(row.key)));
-      $id('stop-rows').replaceChildren();$id('package-rows').replaceChildren();
-      configureSelectedClimate();renderRows(stops[0].key);renderRows(packages[0].key);
+      applyDraft(draft);
+      scenarioInfo=(config.prepared_scenarios||[]).find(item=>item.id===draft.scenario?.id)||null;
+      scenarioBaseline=scenarioInfo&&typeof draft.scenario?.baseline==='string'?draft.scenario.baseline:null;
+      refreshScenarioContext();
       note('');draftMessage('Borrador restaurado.');reset.focus();
     });
     reset.addEventListener('click',()=>{
@@ -224,6 +257,7 @@ const roundEditor = (() => {
       try {if(!draftStore) throw new Error(); draftStore.write(null);}
       catch {cleared=false;}
       pendingDraft=null;restore.hidden=true;dirty=false;
+      scenarioInfo=null;scenarioBaseline=null;refreshScenarioContext();
       populateDefaults();note('');$id('editor-status').textContent='';
       draftMessage(cleared?'Ronda nueva.':'Ronda nueva. No se pudo borrar el borrador guardado.');
     });
@@ -638,5 +672,5 @@ const roundEditor = (() => {
     $id('editor-status').textContent='';
     showCatalog(catalog);
   }
-  return {init,note};
+  return {init,note,loadScenario};
 })();

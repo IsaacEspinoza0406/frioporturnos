@@ -1,0 +1,96 @@
+"""Escenarios de demostración editables, con entradas completas y sin resultados simulados.
+
+Las parejas controlan sus entradas salvo la variable descrita. La disponibilidad
+y el resultado dependen del perfil local y del presupuesto de búsqueda.
+"""
+from copy import deepcopy
+
+
+def _base(count=4):
+    day = "2025-04-15"
+    return {
+        "round": {
+            "departure": f"{day}T10:00",
+            "end": f"{day}T12:00",
+            "vehicle": {"space": {"length": 200, "width": 120, "height": 140},
+                        "max_loaded_mass_kg": 110, "coolant_available_kg": 10},
+            "stops": [{"id": "Centro", "arrival": f"{day}T11:00", "opening_seconds": 60}],
+            "packages": [
+                {"id": f"Pedido-{i+1:02}", "size": {"length": 18 + i % 4 * 3, "width": 20, "height": 20},
+                 "mass_kg": 3 + i % 3, "priority": 1, "stop_id": "Centro",
+                 "window_start": f"{day}T10:30", "window_end": f"{day}T11:30",
+                 "initial_c": -20, "min_c": -30, "max_c": -10}
+                for i in range(count)
+            ],
+        },
+        "climate": "mx-01", "refrigerant": "ACADEMIC_PCM_M18",
+        "fitness": {"completeness_weight": 1, "cost_weight": 0.3, "mass_weight": 0.2,
+                    "cost_reference_mxn": 10000, "mass_reference_kg": 110},
+        "seed": 41, "population": 20, "budget": 120, "action": "genetic",
+    }
+
+
+def _scenario(key, pair, title, objective, change, observe, request, category="simulation"):
+    return {"id": key, "pair": pair, "title": title, "objective": objective,
+            "change": change, "observe": observe, "category": category, "request": request}
+
+
+def _build():
+    rows = []
+    a = _base()
+    b = deepcopy(a); b["round"]["packages"][0]["window_end"] = "2025-04-15T10:50"
+    rows.extend([
+        _scenario("horario-compatible", "01 · Horario", "Ventana compatible", "Observar un pedido dentro del horario de recepción.", "Todos admiten la llegada de las 11:00.", "Compara los pedidos pendientes por horario.", a),
+        _scenario("horario-incompatible", "01 · Horario", "Ventana incompatible", "Identificar un pedido pendiente por horario.", "Pedido-01 recibe solo hasta las 10:50.", "Compara los pedidos pendientes por horario.", b),
+    ])
+    a = _base(8)
+    b = deepcopy(a); b["round"]["vehicle"]["max_loaded_mass_kg"] = 40
+    rows.extend([
+        _scenario("capacidad-amplia", "02 · Capacidad", "Mayor capacidad de masa", "Observar la carga posible con un límite más amplio.", "Masa máxima de 110 kg.", "Compara masa y pedidos pendientes; no se garantiza que entren todos.", a),
+        _scenario("capacidad-limitada", "02 · Capacidad", "Capacidad de masa limitada", "Observar el efecto de un límite menor.", "Masa máxima de 40 kg.", "Compara masa y motivos de pedidos pendientes.", b),
+    ])
+    a = _base(8); a["round"]["vehicle"]["max_loaded_mass_kg"] = 40
+    b = deepcopy(a); b["round"]["packages"][-1]["priority"] = 5
+    rows.extend([
+        _scenario("prioridad-uniforme", "03 · Prioridad", "Prioridades iguales", "Establecer una referencia de carga con igual urgencia.", "Todos los pedidos tienen prioridad 1.", "Compara cumplimiento ponderado y pedidos cargados.", a),
+        _scenario("prioridad-alta", "03 · Prioridad", "Un pedido prioritario", "Explorar el efecto de la prioridad sobre el resultado.", "Pedido-08 tiene prioridad 5.", "Compara cumplimiento ponderado y selección; puede no cambiar el conjunto cargado.", b),
+    ])
+    a = _base(); a["climate"] = "mx-15"
+    b = deepcopy(a); b["climate"] = "mx-26"
+    rows.extend([
+        _scenario("clima-toluca", "04 · Clima", "Referencia en Toluca", "Comparar dos perfiles históricos de capitales.", "Toluca, 15 de abril de 2025.", "Consulta el perfil y compara resultados sin afirmar un cambio garantizado.", a),
+        _scenario("clima-hermosillo", "04 · Clima", "Referencia en Hermosillo", "Comparar dos perfiles históricos de capitales.", "Hermosillo, misma fecha y horario local.", "Consulta el perfil y compara resultados sin afirmar un cambio garantizado.", b),
+    ])
+    a = _base()
+    b = deepcopy(a)
+    for p in b["round"]["packages"]: p["initial_c"] = -35
+    rows.extend([
+        _scenario("temperatura-compatible", "05 · Temperatura", "Temperatura inicial compatible", "Observar una entrada dentro del rango térmico.", "Los pedidos parten a −20 °C.", "Revisa las curvas y límites de temperatura.", a),
+        _scenario("temperatura-incompatible", "05 · Temperatura", "Temperatura inicial fuera de rango", "Observar una búsqueda sin finalistas térmicamente válidos.", "Todos parten a −35 °C, por debajo del mínimo de −30 °C.", "Revisa el diagnóstico; no implica un fallo de la aplicación.", b),
+    ])
+    a = _base(4)
+    b = _base(80)
+    for i, package in enumerate(b["round"]["packages"]):
+        package["priority"] = (1, 3, 5)[i % 3]
+    rows.extend([
+        _scenario("escala-pequena", "06 · Escala", "Ronda de 4 pedidos", "Establecer una referencia de una ronda corta.", "4 pedidos con tamaños y masas variados.", "Compara carga, pendientes y tiempo de ejecución.", a),
+        _scenario("escala-80", "06 · Escala", "Ronda de 80 pedidos", "Explorar una ronda grande bajo las mismas restricciones.", "80 pedidos con tamaños, masas y prioridades variadas.", "Filtra pedidos y compara carga, pendientes y tiempo de ejecución.", b),
+    ])
+    invalid = _base(); invalid["round"]["end"] = "2025-04-15T09:00"
+    rows.append(_scenario("entrada-invalida", "Validación", "Fin anterior a la salida",
+                          "Comprobar la validación antes de simular.",
+                          "La ronda termina antes de la salida.",
+                          "La aplicación debe indicar el error, no ejecutar una búsqueda.", invalid, "validation"))
+    return rows
+
+
+def scenario_list():
+    """Devuelve copias aisladas: la edición de una ronda no modifica el catálogo."""
+    return deepcopy(_build())
+
+
+def get_scenario(key):
+    for item in scenario_list():
+        if item["id"] == key:
+            return item
+    raise KeyError("Escenario desconocido")
