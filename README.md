@@ -21,6 +21,8 @@ En Windows usa `python` si tu instalación no reconoce `python3`. En macOS, si `
 3. Indica el espacio útil y el límite de masa del **contenedor cargado**, incluida la mercancía, el aislamiento y el refrigerante. Selecciona el refrigerante y cuánto hay disponible. En **Catálogo** puedes consultar las propiedades y su procedencia sin editarlas.
 4. Ejecuta el algoritmo genético o compáralo con búsqueda aleatoria. Las dos búsquedas comparten presupuesto y condiciones iniciales. Examina los finalistas y descarga el informe JSON. Para contrastar el clima, repite la misma ronda con otra fecha o capital descargada desde los resultados.
 
+El borrador se guarda en este navegador al editar la ronda. Tras recargar, usa **Restaurar borrador** para recuperarla; **Nueva ronda** permite descartarla. Cambiar de capital conserva los horarios locales y valida las fechas y la zona elegida. El borrador no incluye resultados ni se comparte entre navegadores o puertos.
+
 Las rondas web pueden durar hasta 24 horas y requieren cobertura horaria completa, incluida la muestra necesaria para interpolar. Las horas se introducen en la zona IANA de cada capital; las horas inexistentes por horario estacional se rechazan y las repetidas requieren seleccionar el desfase. La simulación usa instantes UTC y no extrapola ni rellena huecos. ERA5 es un reanálisis modelado, no una medición directa en la capital ni un pronóstico. Los perfiles se guardan fuera de Git en `.local-data/climates/`, con snapshots versionados y metadatos de fuente, cobertura y huella. Las demos guardadas mantienen los perfiles históricos anteriores; Suchiapa no se ofrece como capital para nuevas rondas. Descarga los informes que quieras conservar antes de reiniciar el servidor.
 
 ## Casos de demostración
@@ -39,4 +41,4 @@ La simulación térmica, los parámetros de materiales y los costos son académi
 - [Especificación de la configuración web](docs/superpowers/specs/2026-11-29-configuracion-web-local-design.md)
 - [Perfiles climáticos horarios de capitales](docs/clima-capitales-local.md)
 
-Desde la raíz, `python3 -m unittest discover -s tests -v` ejecuta la suite. Para reevaluar los finalistas de una descarga de una ronda personalizada, usa `python3 -m frioporturnos.verify_search informe.json --export auditoria.json`. Esta verificación de software no calibra el modelo térmico con mediciones físicas.
+Desde la raíz, `python3 -m unittest discover -s tests -v` ejecuta la suite. Si tienes Node.js, `node --test tests/round_draft.test.cjs` verifica el almacenamiento del borrador. Para reevaluar los finalistas de una descarga de una ronda personalizada, usa `python3 -m frioporturnos.verify_search informe.json --export auditoria.json`. Esta verificación de software no calibra el modelo térmico con mediciones físicas.

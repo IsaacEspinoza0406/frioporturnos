@@ -230,3 +230,8 @@ footer {color:var(--console-secondary)}
 #capacity-title {margin-bottom:0}
 #metrics {grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))}
 #mass-hint {margin-top:0}
+
+.draft-bar {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:.55rem;margin:0 0 .75rem}
+.draft-bar p {margin:0 auto 0 0;flex:1}
+.draft-bar p:empty {display:none}
+.draft-bar button {min-height:36px}

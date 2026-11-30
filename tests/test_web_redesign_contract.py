@@ -82,6 +82,16 @@ class WebRedesignContract(unittest.TestCase):
         self.assertEqual(self.by_id["custom-run"]["attrs"].get("type"), "submit")
         self.assertEqual(self.by_id["custom-compare"]["attrs"].get("type"), "submit")
 
+    def test_draft_controls_are_not_submit_buttons_and_start_safely(self):
+        for key in ("restore-draft", "new-round"):
+            node = self.by_id[key]
+            self.assertEqual(node["attrs"].get("type"), "button")
+            self.assertTrue(any(p["attrs"].get("id") == "editor-panel" for p in node["parents"]))
+        self.assertIn("hidden", self.by_id["restore-draft"]["attrs"])
+        self.assertIn("disabled", self.by_id["new-round"]["attrs"])
+        scripts = [node["attrs"].get("src") for node in self.nodes if node["tag"] == "script"]
+        self.assertLess(scripts.index("/round-draft.js"), scripts.index("/editor.js"))
+
     def test_initially_only_first_section_is_visible(self):
         self.assertNotIn("hidden", self.by_id["route-section"]["attrs"])
         for section in ("packages-section", "vehicle-section", "execute-section", "results-panel", "catalog-panel"):
