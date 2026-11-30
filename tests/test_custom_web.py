@@ -176,6 +176,16 @@ class CustomHTTPTests(unittest.TestCase):
         self.addCleanup(self.server.shutdown)
         self.base = f"http://127.0.0.1:{self.server.server_port}"
 
+    def test_climate_updates_are_not_exposed_by_the_web_server(self):
+        for path, data in (("/api/climates/update", {"climate": "all"}),
+                           ("/api/climates/update", {"climate": "mx-01"}),
+                           ("/api/climates/update/test", None)):
+            with self.subTest(path=path, data=data), self.assertRaises(HTTPError) as error:
+                req = Request(self.base + path, data=json.dumps(data).encode() if data is not None else None,
+                              headers={"Content-Type": "application/json"})
+                urlopen(req, timeout=5)
+            self.assertEqual(error.exception.code, 404)
+
     def request(self, path, data=None, *, raw=None):
         body = json.dumps(data).encode() if data is not None else raw
         request = Request(self.base + path, data=body, headers={"Content-Type": "application/json"} if body else {})

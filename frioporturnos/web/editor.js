@@ -25,10 +25,9 @@ const roundEditor = (() => {
   const value = id => $id(id).value;
   const number = id => $id(id).valueAsNumber;
   const localText = time => time?.replace('T', ' ') || '';
-  const localAxis = time => time ? Date.parse(time + 'Z') : Number.NaN;
   const esNumber = new Intl.NumberFormat('es-MX',{maximumFractionDigits:8});
   let config, nextKey=1, stops=[], packages=[];
-  let climates=[], catalog, maxPackages=200, maxStops=80, maxId=48, climateUpdateBusy=false;
+  let climates=[], catalog, maxPackages=200, maxStops=80, maxId=48;
 
   function create(tag, name, text) {
     const node=document.createElement(tag);
@@ -74,7 +73,7 @@ const roundEditor = (() => {
     select.required=candidates.length===2;
     select.dataset.timeOffsetFor=field;
     label.append(select);wrapper.append(label);
-    if(candidates.length===0&&record.data[field]) $id('climate-status').textContent=`La fecha ${record.data[field].replace('T',' ')} no existió en ${zone} por un cambio horario.`;
+    if(zone&&candidates.length===0&&record.data[field]) $id('climate-status').textContent=`La fecha ${record.data[field].replace('T',' ')} no existió en ${zone} por un cambio horario.`;
     else if(candidates.length===2) $id('climate-status').textContent=`${record.data[field].replace('T',' ')} ocurre dos veces en ${zone}; selecciona el desfase UTC.`;
   }
   function requestTime(raw, offset) { return raw&&offset?raw+offset:raw; }
@@ -92,24 +91,19 @@ const roundEditor = (() => {
     return value ? new Date(Date.parse(value+'Z')+minutes*60000).toISOString().slice(0,16) : '';
   }
   function selectedClimate() { return climates.find(profile=>profile.id===value('round-climate')); }
-  function setCustomClimateOptions() {
-    choices($id('round-climate'),climates.map(profile=>[profile.id,`${profile.locality||profile.label}${profile.downloaded?' · listo':' · descarga requerida'}`]),value('round-climate'));
-    window.dispatchEvent(new CustomEvent('climate-options-updated',{detail:climates}));
-  }
   function configureSelectedClimate(resetDates=false) {
     const profile=selectedClimate();
     if(!profile) return;
     const ready=!!profile.downloaded;
     const run=$id('custom-run'),compare=$id('custom-compare');
-    run.disabled=compare.disabled=!ready||climateUpdateBusy;
-    $id('climate-update').disabled=climateUpdateBusy;
-    $id('climate-update-all').disabled=climateUpdateBusy;
-    if(!ready) {
-      $id('climate-status').textContent='Perfil aún no descargado. La simulación utilizará únicamente archivos locales después de actualizarlo.';
-      $id('round-coverage').textContent='Sin cobertura local: descarga este perfil para consultar las fechas reales disponibles.';
-      for(const id of ['round-departure','round-end']) { $id(id).min=''; $id(id).max=''; }
-      return;
+    run.disabled=compare.disabled=!ready;
+    $id('coverage-details').hidden=!ready;
+    $id('climate-status').textContent=ready?'':'Perfil no disponible en este equipo.';
+    for(const id of ['round-departure','round-end']) {
+      const field=$id(id); field.disabled=!ready; field.min=''; field.max='';
     }
+    refreshSummary();
+    if(!ready) return;
     const start=localStamp(profile.period_start,profile.timezone),end=localStamp(profile.period_end,profile.timezone);
     for(const id of ['round-departure','round-end']) { $id(id).min=start; $id(id).max=end; }
     const priorDeparture=$id('round-departure').value,priorEnd=$id('round-end').value;
@@ -121,74 +115,7 @@ const roundEditor = (() => {
       for(const row of packages){row.data.window_start=$id('round-departure').value;row.data.window_end=$id('round-end').value;}
       renderRows();
     }
-    const from=localText(start),to=localText(end);
-    $id('climate-status').textContent=`${profile.entity||''} · ERA5, Open-Meteo · ${profile.timezone} · ${ready?'perfil disponible offline':'no descargado'}`;
-    $id('round-coverage').textContent=`Cobertura descargada: ${from} → ${to} (hora local de ${profile.locality}). ERA5 es reanálisis, no observación directa ni pronóstico. ${profile.source||'Open-Meteo'}.`;
-  }
-  async function updateClimate(all=false) {
-    const profile=selectedClimate();
-    if(!profile||climateUpdateBusy) return;
-    climateUpdateBusy=true;
-    configureSelectedClimate();
-    const progress=$id('climate-progress');
-    progress.max=all?32:1;progress.value=0;progress.hidden=false;
-    try {
-      const response=await fetch('/api/climates/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({climate:all?'all':profile.id})});
-      const started=await response.json();
-      if(!response.ok) throw new Error(started.error||`HTTP ${response.status}`);
-      $id('climate-status').textContent=started.message||'Preparando descarga…';
-      let status=started;
-      while(status.state==='running'){
-        await new Promise(resolve=>setTimeout(resolve,700));
-        const poll=await fetch('/api/climates/update/'+encodeURIComponent(started.id));
-        status=await poll.json();
-        if(!poll.ok) throw new Error(status.error||`HTTP ${poll.status}`);
-        if(Number.isFinite(status.completed)) progress.value=status.completed;
-        const position=status.total?` (${status.completed||0}/${status.total})`:'';
-        const city=status.current_capital?` · ${status.current_capital}`:'';
-        $id('climate-status').textContent=(status.message||'Descargando…')+position+city;
-      }
-      if(!['completed','partial'].includes(status.state)) throw new Error(status.message||'No se pudo actualizar el perfil.');
-      const optionsResponse=await fetch('/api/options');
-      const options=await optionsResponse.json();
-      if(!optionsResponse.ok) throw new Error(options.error||'No se pudo actualizar el catálogo.');
-      climates=options.custom_climates||climates;
-      setCustomClimateOptions();
-      configureSelectedClimate(false);
-      refreshStaticOffset('round-departure','departure-offset-label','departure-offset');
-      refreshStaticOffset('round-end','end-offset-label','end-offset');
-      const failures=(status.results||[]).filter(result=>result.state==='error');
-      renderClimateResults(status.results||[],climates);
-      $id('climate-status').textContent=all
-        ? `Actualización finalizada: ${status.completed||0}/${status.total||32} capitales.${failures.length?` ${failures.length} perfil(es) fallaron; consulta el detalle por capital.`:' Todas las respuestas se validaron.'}`
-        : `Perfil guardado localmente · cobertura ${localStamp(status.coverage_start_utc,profile.timezone)} → ${localStamp(status.coverage_end_utc,profile.timezone)} · huella ${status.sha256?.slice(0,12)||''}`;
-      progress.value=all?(status.completed||0):1;
-    } catch(error) {
-      $id('climate-status').textContent='Error de actualización: '+error.message+' · Si ya había una versión válida, se conserva.';
-    } finally {
-      climateUpdateBusy=false;
-      configureSelectedClimate();
-      setTimeout(()=>{progress.hidden=true;progress.value=0;},1200);
-    }
-  }
-  function renderClimateResults(results,profiles) {
-    const list=$id('climate-results');list.replaceChildren();
-    if(!results.length){list.hidden=true;return;}
-    for(const item of results){
-      const key=item.key||String(item.capital_id||'').replace(/^mx-/,'');
-      const profile=profiles.find(entry=>entry.id===`mx-${key}`||entry.key===key);
-      const name=item.capital||item.name||profile?.locality||key||'Capital';
-      const state=item.state==='error'?'Error':'Actualizado';
-      const detail=item.message||item.error||'';
-      const coverageStart=item.coverage_start_utc||profile?.period_start;
-      const coverageEnd=item.coverage_end_utc||profile?.period_end;
-      const coverage=coverageStart&&coverageEnd&&profile?.timezone
-        ? ` · ${localStamp(coverageStart,profile.timezone)} → ${localStamp(coverageEnd,profile.timezone)} (${profile.timezone})`
-        : '';
-      const li=create('li','',`${name}: ${state}${coverage}${detail?` · ${detail}`:''}`);
-      list.append(li);
-    }
-    list.hidden=false;
+    refreshCoverage();
   }
   function note(message, path) {
     const error=$id('editor-error');
@@ -333,10 +260,7 @@ const roundEditor = (() => {
     $id('package-count').textContent=packages.length;
     $id('add-stop').disabled=stops.length>=maxStops;
     $id('add-package').disabled=packages.length>=maxPackages;
-    const remaining=maxPackages-packages.length;
-    $id('copy-count').max=Math.max(1,remaining);
-    if(number('copy-count')>remaining) $id('copy-count').value=Math.max(1,remaining);
-    $id('copy-count').disabled=remaining===0;
+    refreshSummary();
   }
   function onRowInput(event,kind) {
     const el=event.target;
@@ -386,20 +310,13 @@ const roundEditor = (() => {
       }
       renderRows();
       $id(kind==='stop'?'add-stop':'add-package').focus();
-    } else if(name==='duplicate'){
-      const count=number('copy-count');
-      if(!Number.isSafeInteger(count)||count<1||count>maxPackages-packages.length){
-        $id('copy-count').reportValidity();
-        $id('copy-count').focus();
-        return;
-      }
+    } else if(name==='duplicate' && kind==='package' && packages.length<maxPackages){
       const orig=records[index];
-      for(let i=0;i<count;i++){
-        records.push({key:String(nextKey++),data:{...orig.data,id:unique(orig.data.id.trim()||'Pedido',records)}});
-      }
-      renderRows(orig.key);
-      document.querySelector('[data-row-key="'+orig.key+'"] [data-action="duplicate"]')?.focus();
-      $id('editor-status').textContent=count+' copia(s) agregadas. '+records.length+' pedidos en el manifiesto.';
+      const copy={key:String(nextKey++),data:{...orig.data,id:unique(orig.data.id.trim()||'Pedido',records)}};
+      records.push(copy);
+      renderRows(copy.key);
+      focusRow(copy.key);
+      $id('editor-status').textContent=`Pedido duplicado: ${copy.data.id}. Total: ${records.length}.`;
     } else if(name==='up'||name==='down'){
       const dest=index+(name==='up'?-1:1);
       if(dest<0||dest>=records.length) return;
@@ -409,19 +326,22 @@ const roundEditor = (() => {
       document.querySelector('[data-row-key="'+record.key+'"] summary')?.focus();
     }
   }
+  function refreshSummary() {
+    const profile=selectedClimate(), departure=value('round-departure'), end=value('round-end');
+    const dates=profile?.downloaded && departure && end ? ` · ${localText(departure)} → ${localText(end)}` : '';
+    $id('round-summary').textContent=`${profile?.locality||'Sin capital'}${dates} · ${stops.length} parada${stops.length===1?'':'s'} · ${packages.length} pedido${packages.length===1?'':'s'}.`;
+    $id('execute-availability').hidden=!!profile?.downloaded;
+  }
   function refreshCoverage() {
-    const selected=selectedClimate();
-    if(!selected) return;
-    if(!selected.downloaded||!selected.period_start||!selected.period_end) return;
-    const start=localStamp(selected.period_start,selected.timezone),end=localStamp(selected.period_end,selected.timezone);
-    let message='Cobertura: '+localText(start)+' → '+localText(end)+' · '+selected.timezone+'.';
-    const elapsed=(localAxis(value('round-end'))-localAxis(value('round-departure')))/60000;
-    if(Number.isFinite(elapsed)&&elapsed>=0) message+=' Duración: '+Math.floor(elapsed/60)+' h '+Math.round(elapsed%60)+' min.';
-    $id('round-coverage').textContent=message;
+    refreshSummary();
+    const profile=selectedClimate();
+    if(!profile?.downloaded) return;
+    const start=localStamp(profile.period_start,profile.timezone),end=localStamp(profile.period_end,profile.timezone);
+    $id('round-coverage').textContent=`${localText(start)} a ${localText(end)} (hora local).`;
   }
   function browserValidate(action) {
     note('');
-    if(!selectedClimate()?.downloaded){window.dispatchEvent(new CustomEvent('editor-reveal-field',{detail:$id('round-climate')})); $id('round-climate').focus(); $id('climate-status').textContent='Descarga el perfil de la capital antes de ejecutar. La simulación solo utiliza datos ya almacenados.';return null;}
+    if(!selectedClimate()?.downloaded){window.dispatchEvent(new CustomEvent('editor-reveal-field',{detail:$id('round-climate')})); $id('round-climate').focus(); $id('climate-status').textContent='No hay un perfil local para esta capital. Elige una capital disponible.';return null;}
     const invalid=[...$id('custom-form').elements].find(field=>field.willValidate && !field.validity.valid);
     if(invalid){window.dispatchEvent(new CustomEvent('editor-reveal-field',{detail:invalid})); reveal(invalid); invalid.reportValidity(); return null;}
     const request={
@@ -451,11 +371,11 @@ const roundEditor = (() => {
   }
   function sourceCell(property) {
     const td=create('td');
-    td.textContent=property.nature==='sourced'?'Dato de fuente':'Supuesto académico';
+    td.textContent=property.nature==='sourced'?'Ficha técnica':'Supuesto del modelo';
     if(property.source){
       const match=String(property.source).match(/https?:\/\/[^\s]+/u);
       if(match){
-        const a=create('a','catalog-source','Fuente ↗');
+        const a=create('a','catalog-source',property.nature==='sourced'?'Ver ficha ↗':'Ver referencia ↗');
         a.href=match[0];
         a.target='_blank';
         a.rel='noopener noreferrer';
@@ -479,24 +399,29 @@ const roundEditor = (() => {
       const grid=create('div','catalog-grid');
       for(const [id,item] of entries){
         const card=create('article','card catalog-card');
-        card.append(create('p','catalog-id',id),create('h4','',item.label));
+        card.append(create('h4','',item.label));
+        const properties=Object.entries(item.values);
+        const allAssumed=properties.every(([,property])=>property.nature!=='sourced'&&!property.source&&!property.note);
+        if(allAssumed) card.append(create('p','muted','Todos los valores son supuestos del modelo.'));
         const table=create('table','catalog-table');
         const heading=table.createTHead().insertRow();
-        for(const text of ['Propiedad','Valor','Procedencia']){
+        for(const text of allAssumed?['Propiedad','Valor']:['Propiedad','Valor','Procedencia']){
           const th=create('th','',text);
           th.scope='col';
           heading.append(th);
         }
         const rows=table.createTBody();
-        for(const [key,entry] of Object.entries(item.values)){
+        for(const [key,entry] of properties){
           const row=rows.insertRow();
           row.insertCell().textContent=labels[key]||key;
-          row.insertCell().textContent=esNumber.format(entry.value)+' '+entry.unit;
-          row.append(sourceCell(entry));
+          row.insertCell().textContent=esNumber.format(entry.value)+' '+({degC:'°C','kg/m3':'kg/m³','MXN/m3':'MXN/m³'}[entry.unit]||entry.unit);
+          if(!allAssumed) row.append(sourceCell(entry));
         }
         const wrap=create('div','table-wrap');
         wrap.append(table);
-        card.append(wrap);
+        const info=create('details','compact-disclosure');
+        info.append(create('summary','','Identificador técnico'),create('code','catalog-id',id));
+        card.append(wrap,info);
         grid.append(card);
       }
       section.append(grid);
@@ -511,7 +436,7 @@ const roundEditor = (() => {
     maxPackages=config.custom_limits?.max_packages||maxPackages;
     maxStops=config.custom_limits?.max_stops||maxStops;
     maxId=config.custom_limits?.max_id_length||maxId;
-    choices($id('round-climate'),climates.map(profile=>[profile.id,`${profile.locality||profile.label}${profile.downloaded?' · listo':' · descarga requerida'}`]),'mx-01');
+    choices($id('round-climate'),climates.map(profile=>[profile.id,`${profile.locality||profile.label}${profile.downloaded?'':' · sin perfil local'}`]),climates.find(profile=>profile.downloaded)?.id||climates[0].id);
     if(!value('round-climate')) $id('round-climate').selectedIndex=0;
     choices($id('round-refrigerant'),Object.entries(catalog.refrigerants).map(([id,item])=>[id,item.label]));
     const first=selectedClimate();
@@ -528,10 +453,8 @@ const roundEditor = (() => {
     refreshCoverage();
     $id('round-climate').addEventListener('change',()=>{configureSelectedClimate(true);refreshStaticOffset('round-departure','departure-offset-label','departure-offset');refreshStaticOffset('round-end','end-offset-label','end-offset');refreshCoverage();renderRows();});
     for(const [id,label,offset] of [['round-departure','departure-offset-label','departure-offset'],['round-end','end-offset-label','end-offset']]){
-      $id(id).addEventListener('input',()=>{refreshStaticOffset(id,label,offset);refreshCoverage();});
+      $id(id).addEventListener('input',()=>{$id('climate-status').textContent='';refreshStaticOffset(id,label,offset);refreshCoverage();});
     }
-    $id('climate-update').addEventListener('click',()=>updateClimate(false));
-    $id('climate-update-all').addEventListener('click',()=>updateClimate(true));
     for(const [id,kind] of [['stop-rows','stop'],['package-rows','package']]){
       $id(id).addEventListener('input',e=>onRowInput(e,kind));
       $id(id).addEventListener('change',e=>onRowInput(e,kind));
@@ -552,7 +475,7 @@ const roundEditor = (() => {
     configureSelectedClimate();
     refreshStaticOffset('round-departure','departure-offset-label','departure-offset');
     refreshStaticOffset('round-end','end-offset-label','end-offset');
-    $id('editor-status').textContent='Listo para ejecutar. Fechas y resultados se conservan en hora local.';
+    $id('editor-status').textContent='';
     showCatalog(catalog);
   }
   return {init,note};

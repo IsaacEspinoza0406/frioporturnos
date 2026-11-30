@@ -46,10 +46,23 @@ class WebRedesignContract(unittest.TestCase):
 
     def test_existing_control_and_output_ids_are_preserved(self):
         # Captured from the pre-redesign interface: references used by its JS and output views.
-        required = """nav-editor nav-results nav-catalog saved-buttons run-form controls scenario climate input-context seed population budget run-button compare-button job-status error editor-panel editor-title custom-form custom-controls route-title round-climate round-departure departure-offset-label departure-offset round-end end-offset-label end-offset climate-update climate-update-all climate-status climate-progress climate-results round-coverage stop-count add-stop stop-rows packages-title package-count add-package copy-count copy-note package-rows capacity-title vehicle-length vehicle-width vehicle-height vehicle-mass vehicle-coolant round-refrigerant view-catalog optimization-title weight-completeness weight-cost weight-mass optimization-advanced reference-cost reference-mass custom-seed custom-population custom-budget custom-run custom-compare editor-error editor-status catalog-panel catalog-title catalog-content results-panel origin view-title view-context download climate-study climate-study-title repeat-form repeat-controls repeat-climate repeat-date repeat-submit repeat-error climate-pair climate-pair-context climate-pair-table show-base-climate show-repeat-climate reference-section reference-summary comparison-section comparison-message comparison-table run-selector run-summary fitness-description finalists no-solutions detail-section design-selector metrics design-description layer-selector layout layout-caption placements pending package-selector thermal-note thermal-chart coolant history-title history-chart history-table common-history-section common-history""".split()
+        required = """nav-editor nav-results nav-catalog saved-buttons run-form controls scenario climate input-context seed population budget run-button compare-button job-status error editor-panel editor-title custom-form custom-controls route-title round-climate round-departure departure-offset-label departure-offset round-end end-offset-label end-offset climate-status round-coverage stop-count add-stop stop-rows packages-title package-count add-package package-rows capacity-title vehicle-length vehicle-width vehicle-height vehicle-mass vehicle-coolant round-refrigerant view-catalog optimization-title weight-completeness weight-cost weight-mass optimization-advanced reference-cost reference-mass custom-seed custom-population custom-budget custom-run custom-compare editor-error editor-status catalog-panel catalog-title catalog-content results-panel origin view-title view-context download climate-study climate-study-title repeat-form repeat-controls repeat-climate repeat-date repeat-submit repeat-error climate-pair climate-pair-context climate-pair-table show-base-climate show-repeat-climate reference-section reference-summary comparison-section comparison-message comparison-table run-selector run-summary fitness-description finalists no-solutions detail-section design-selector metrics design-description layer-selector layout layout-caption placements pending package-selector thermal-note thermal-chart coolant history-title history-chart history-table common-history-section common-history""".split()
         self.assertEqual(set(required) - self.by_id.keys(), set())
         counts = Counter(n["attrs"]["id"] for n in self.nodes if "id" in n["attrs"])
         self.assertEqual({key: count for key, count in counts.items() if count > 1}, {})
+
+    def test_removed_maintenance_and_bulk_copy_controls_do_not_return(self):
+        removed = {"climate-update", "climate-update-all", "climate-progress", "climate-results", "copy-count", "copy-note"}
+        self.assertFalse(removed & self.by_id.keys())
+        self.assertNotIn("ERA5 es un reanálisis horario", HTML.read_text(encoding="utf-8"))
+
+    def test_primary_task_precedes_optional_examples_and_diagnostics(self):
+        self.assertLess(self.nodes.index(self.by_id["custom-run"]), self.nodes.index(self.by_id["preset-section"]))
+        self.assertLess(self.nodes.index(self.by_id["finalists"]), self.nodes.index(self.by_id["climate-study"]))
+        for node in ("saved-buttons", "run-form", "round-coverage", "fitness-description", "history-table"):
+            details = [p for p in self.by_id[node]["parents"] if p["tag"] == "details"]
+            self.assertTrue(details, node)
+            self.assertNotIn("open", details[-1]["attrs"], node)
 
     def test_six_navigation_controls_identify_real_sections(self):
         for name, target in {"editor": "route-section", "packages": "packages-section", "vehicle": "vehicle-section", "execute": "execute-section", "results": "results-panel", "catalog": "catalog-panel"}.items():

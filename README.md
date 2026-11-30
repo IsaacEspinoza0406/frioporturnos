@@ -12,12 +12,12 @@ Requiere Python 3.10 o posterior. Desde la raíz del proyecto, ejecuta:
 python3 -m frioporturnos.webapp
 ```
 
-En Windows usa `python` si tu instalación no reconoce `python3`. En macOS, si `python3 --version` muestra 3.9, ejecuta el comando con un intérprete compatible instalado, por ejemplo `python3.11`. Abre [127.0.0.1:8000](http://127.0.0.1:8000/) en el navegador. Si iniciaste la app desde la terminal, mantenla abierta y usa `Ctrl+C` para detenerla. El servidor escucha solo en tu equipo y no requiere dependencias externas. Solo la descarga/actualización explícita del catálogo climático necesita internet; las simulaciones posteriores usan los perfiles ya guardados y funcionan offline.
+En Windows usa `python` si tu instalación no reconoce `python3`. En macOS, si `python3 --version` muestra 3.9, ejecuta el comando con un intérprete compatible instalado, por ejemplo `python3.11`. Abre [127.0.0.1:8000](http://127.0.0.1:8000/) en el navegador. Si iniciaste la app desde la terminal, mantenla abierta y usa `Ctrl+C` para detenerla. El servidor escucha solo en tu equipo y no requiere dependencias externas. Las simulaciones usan perfiles ya guardados y funcionan sin conexión. La preparación de perfiles es por separado; consulta la [guía del clima local](docs/clima-capitales-local.md).
 
 ## Configurar y simular una ronda
 
-1. Abre **Configurar ronda** y elige una capital entre las 32 entidades de México. Los perfiles comienzan sin descargar: usa **Descargar / actualizar esta capital** o **Actualizar las 32 capitales**. El progreso y los fallos se indican por capital. Solo perfiles descargados y validados pueden usarse en una ronda; puedes simularlos después sin conexión. La app identifica cobertura real recibida, no una fecha fija.
-2. Agrega y ordena las paradas; fija sus horas y duración de apertura. Agrega o duplica pedidos y captura dimensiones, masa, prioridad, destino, ventana de recepción y temperaturas. Una prioridad mayor pesa más en la completitud; el algoritmo decide el orden de carga.
+1. En **Ronda**, elige la capital de referencia. El selector identifica las capitales cuyo perfil no está disponible en el equipo.
+2. Agrega y ordena las paradas; fija sus horas y duración de apertura. Agrega pedidos o duplícalos de uno en uno y captura dimensiones, masa, prioridad, destino, ventana de recepción y temperaturas. Una prioridad mayor pesa más en la completitud; el algoritmo decide el orden de carga.
 3. Indica el espacio útil y el límite de masa del **contenedor cargado**, incluida la mercancía, el aislamiento y el refrigerante. Selecciona el refrigerante y cuánto hay disponible. En **Catálogo** puedes consultar las propiedades y su procedencia sin editarlas.
 4. Ejecuta el algoritmo genético o compáralo con búsqueda aleatoria. Las dos búsquedas comparten presupuesto y condiciones iniciales. Examina los finalistas y descarga el informe JSON. Para contrastar el clima, repite la misma ronda con otra fecha o capital descargada desde los resultados.
 
