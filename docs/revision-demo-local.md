@@ -13,7 +13,7 @@ Revisión del 30 de noviembre de 2026 sobre la rama `codex/frioporturnos-demo-fi
 | Restricción térmica y objetivos | Caso compatible devolvió finalistas y caso incompatible ninguno; interfaz expone fórmula y resultados. | Modelo académico; no equivale a pruebas físicas ni asegura óptimo global. No se contrastaron manualmente todos los cálculos térmicos. |
 | Clima | Selector ofrece 32 capitales y ejecución con perfiles locales disponibles. Comparación de métodos y fecha original visible en navegador. | Sustituye las localidades iniciales de la propuesta según decisión posterior del usuario. ERA5 es reanálisis, no medición directa; cobertura depende de archivos locales y no se verificó íntegramente para las 32. |
 | Resultados y algoritmo | En navegador se mostraron tres finalistas, dimensiones, masa, curvas y explicación específica de AG y búsqueda aleatoria. | Los tres son los mejores encontrados por la búsqueda y su archivo, no una prueba de los tres mejores globales. Contraste independiente completo contra JSON aún pendiente. |
-| Comparación climática y demostración de escala | Casos Toluca, Hermosillo y 80 pedidos ejecutados individualmente en núcleo; ronda de 80 repetida en navegador de Aguascalientes a Hermosillo. | Falta ensayar visualmente el par Toluca/Hermosillo y contrastar el informe descargado. |
+| Comparación climática y demostración de escala | Casos Toluca, Hermosillo y 80 pedidos ejecutados individualmente en núcleo; ronda de 80 repetida en navegador de Aguascalientes a Hermosillo. | Falta ensayar visualmente el par Toluca/Hermosillo. |
 
 ## Casos ejecutados en núcleo
 
@@ -27,14 +27,14 @@ Se ejecutaron los 14 casos existentes con sus configuraciones y perfiles locales
 - Caso de 80 pedidos: en Aguascalientes, el primer finalista mostró 20 cumplidos, 60 pendientes y 109.05/110 kg; se visualizaron los motivos por masa. Al repetir con Hermosillo, conservando la fecha local, el primer finalista mostró 20 cumplidos y 107.97/110 kg. Esto es evidencia de una ejecución, no una conclusión general sobre los climas.
 - La confirmación para reemplazar el borrador de prueba apareció al cargar la ronda de 80.
 - Borrador: se cambió la apertura de 60 a 90 segundos, apareció el aviso de configuración modificada y, tras recargar y restaurar, permanecieron los 90 segundos y el aviso.
-- Se pulsó la descarga JSON después de ejecutar la ronda restaurada, pero no se localizó el archivo en Descargas; no se considera verificada la descarga ni el contraste con el informe.
-- Se ejecutó de nuevo el caso de dos paradas mediante HTTP y se recuperó el JSON del endpoint de descarga. El verificador del proyecto reprodujo sus finalistas (`all_verified: true`); el primer finalista coincide con la pantalla observada: aptitud 0.8566, costo 2,839.54 MXN, masa 32.03 kg, dimensiones 216.7 × 121.6 × 108.6 cm y 2 de 2 pedidos. Este verificador comparte el modelo del proyecto: no valida independientemente su física. La descarga mediante el navegador sigue sin comprobarse como archivo guardado.
+- Se ejecutó de nuevo el caso de dos paradas mediante HTTP y se recuperó el JSON del endpoint de descarga. El verificador del proyecto reprodujo sus finalistas (`all_verified: true`); el primer finalista coincide con la pantalla observada: aptitud 0.8566, costo 2,839.54 MXN, masa 32.03 kg, dimensiones 216.7 × 121.6 × 108.6 cm y 2 de 2 pedidos. Este verificador comparte el modelo del proyecto: no valida independientemente su física.
+- Por decisión del usuario, no se requiere comprobar que el navegador guarde el informe como archivo. La función no se retiró y la comprobación por HTTP se conserva como evidencia.
 - Arranque fresco en puerto 8018 con Python 3.11: `/api/options` respondió con 14 configuraciones y 32 capitales; se detuvo únicamente el servidor de prueba. Suite: 129 pruebas Python y 7 JavaScript aprobadas.
-- Pendiente: recorrer visualmente todos los pares, comprobar descarga JSON y contraste independiente del informe.
+- Pendiente: recorrer visualmente los pares restantes y ampliar el contraste de pantalla contra el JSON a otras rondas.
 
 ## Arranque local para el ensayo
 
-Desde el worktree de esta rama, comprobar `git branch --show-current` y `python3.11 --version`, y ejecutar:
+Desde la raíz del checkout de la versión que se presentará, comprobar `git branch --show-current` y `python3.11 --version`, y ejecutar:
 
 ```sh
 python3.11 -m frioporturnos.webapp --port 8017
@@ -50,6 +50,6 @@ Abrir `http://127.0.0.1:8017/` y mantener la terminal abierta. Si el puerto est�
 4. Comparar con búsqueda aleatoria bajo el mismo presupuesto; el resultado es de esa semilla, no prueba de superioridad general.
 5. Mostrar entrada inválida y distinguirla de una búsqueda válida que no encuentra finalistas.
 
-## Aún no aceptado
+## Límites y pendientes posteriores a la integración
 
-No se afirma cumplimiento total, equivalencia completa con la propuesta ni preparación definitiva para exposición. Completar los ensayos pendientes y la revisión del usuario antes de cualquier integración.
+La autorización de integrar a `main` no equivale a certificar cumplimiento total ni la física del simulador. Antes de exponer, ensayar los pares restantes y verificar los perfiles requeridos en la máquina de presentación. Para una auditoría más amplia, comprobar la cobertura de las 32 capitales y contrastar más informes y cálculos; eso no se da por realizado en esta revisión.
