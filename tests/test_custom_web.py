@@ -179,8 +179,8 @@ class CustomHTTPTests(unittest.TestCase):
     def test_prepared_catalog_is_available_without_any_climate_download(self):
         status, data = self.request("/api/options")
         self.assertEqual(status, 200)
-        self.assertEqual(len(data["prepared_scenarios"]), 13)
-        self.assertEqual(len({item["id"] for item in data["prepared_scenarios"]}), 13)
+        self.assertEqual(len(data["prepared_scenarios"]), 14)
+        self.assertEqual(len({item["id"] for item in data["prepared_scenarios"]}), 14)
         for item in data["prepared_scenarios"]:
             self.assertTrue(item["objective"])
             self.assertIn(item["request"]["climate"], [c["id"] for c in data["custom_climates"]])
