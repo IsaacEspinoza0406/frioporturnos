@@ -202,6 +202,7 @@ const roundEditor = (() => {
     if(!message) return;
     const field=path ? [...form.querySelectorAll('[data-path]')].find(el=>el.dataset.path===path) : null;
     if(field){
+      window.dispatchEvent(new CustomEvent('editor-reveal-field',{detail:field}));
       reveal(field);
       field.setAttribute('aria-invalid','true');
       field.setAttribute('aria-errormessage','editor-error');
@@ -420,8 +421,9 @@ const roundEditor = (() => {
   }
   function browserValidate(action) {
     note('');
-    if(!selectedClimate()?.downloaded){$id('climate-status').textContent='Descarga el perfil de la capital antes de ejecutar. La simulación solo utiliza datos ya almacenados.';return null;}
-    if(!$id('custom-form').reportValidity()) return null;
+    if(!selectedClimate()?.downloaded){window.dispatchEvent(new CustomEvent('editor-reveal-field',{detail:$id('round-climate')})); $id('round-climate').focus(); $id('climate-status').textContent='Descarga el perfil de la capital antes de ejecutar. La simulación solo utiliza datos ya almacenados.';return null;}
+    const invalid=[...$id('custom-form').elements].find(field=>field.willValidate && !field.validity.valid);
+    if(invalid){window.dispatchEvent(new CustomEvent('editor-reveal-field',{detail:invalid})); reveal(invalid); invalid.reportValidity(); return null;}
     const request={
       round:{
         departure:requestTime(value('round-departure'),value('departure-offset')),end:requestTime(value('round-end'),value('end-offset')),

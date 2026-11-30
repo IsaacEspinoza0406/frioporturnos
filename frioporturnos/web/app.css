@@ -92,3 +92,125 @@
   .record-summary {grid-template-columns:25px minmax(55px,1fr) minmax(50px,1fr) 14px;gap:4px;padding-inline:7px}
   .record-meta {font-size:10px}
 }
+
+/* Consola de laboratorio: instrumentación monocromática para una sola ronda. */
+:root {
+  --console-back: #171819;
+  --console-surface: #212324;
+  --console-raised: #292b2c;
+  --console-inset: #191b1c;
+  --console-rule: #535657;
+  --console-text: #f2f1ed;
+  --console-secondary: #c4c5c1;
+  --console-meta: #aeb0ad;
+  --console-quiet: #888b89;
+  --coolant-ink: var(--console-text);
+  --coolant-deep: var(--console-back);
+  --coolant-rule: var(--console-rule);
+  --frost-light: var(--console-inset);
+  --route-mint: #e5e5df;
+  --label-face: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  --display-face: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  background: var(--console-back);
+  color: var(--console-text);
+  color-scheme: dark;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 16px;
+}
+body {background:var(--console-back);color:var(--console-text)}
+body > header {
+  background:#1d1f20;color:var(--console-text);border-bottom:1px solid var(--console-rule);
+  padding:15px clamp(16px,3vw,40px);gap:20px;
+}
+.brand {gap:13px;min-width:0}
+.brand-icon {font-size:27px;color:#e8e8e2}
+h1 {font:700 clamp(1.05rem,2vw,1.45rem)/1.15 var(--label-face);letter-spacing:-.04em}
+body > header p {font: .68rem/1.4 var(--label-face);color:var(--console-secondary);letter-spacing:.035em;margin:4px 0 0}
+.pill {border:1px solid #646766;border-radius:2px;background:#262829;color:#e4e4df;padding:5px 9px;font:.65rem/1.3 var(--label-face);letter-spacing:.08em}
+.bench-nav {
+  position:sticky;top:0;z-index:20;max-width:none;margin:0;padding:0 clamp(12px,3vw,40px);
+  display:flex;flex-wrap:nowrap;gap:0;overflow-x:auto;overscroll-behavior-inline:contain;
+  background:#1d1f20;border-bottom:1px solid var(--console-rule);
+}
+.bench-nav button {flex:0 0 auto;min-height:46px;padding:10px 17px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--console-secondary);font:.75rem/1.2 var(--label-face);letter-spacing:.035em}
+.bench-nav button:hover {background:#303233;color:#fff}
+.bench-nav button[aria-pressed="true"] {border:0;border-bottom:2px solid #f1f1ed;background:#333536;color:#fff}
+main {max-width:1540px;padding:clamp(16px,3vw,32px);gap:22px;grid-template-columns:280px minmax(0,1fr)}
+.card {background:var(--console-surface);border:1px solid var(--console-rule);border-radius:3px;box-shadow:none;padding:22px;margin-bottom:16px}
+h2,h3,h4 {color:var(--console-text);letter-spacing:-.02em}
+h2 {font-size:1.2rem;line-height:1.25}h3 {font-size:1rem}p {line-height:1.55}
+aside p,.muted,.footnote,.legend {color:var(--console-secondary);font-size:.79rem}
+.eyebrow {color:var(--console-secondary);font:700 .66rem/1.4 var(--label-face);letter-spacing:.11em;text-transform:uppercase}
+button,select,input {border:1px solid #666968;border-radius:3px;min-height:42px}
+button,.download-button {color:var(--console-text);background:#303233;border:1px solid #777a77;border-radius:3px;box-shadow:none;font-size:.82rem;font-weight:650}
+button:hover,.download-button:hover {background:#414443;color:#fff;border-color:#b7b9b5}
+button:active,.download-button:active {background:#515453}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,.download-button:focus-visible {outline:3px solid #fafaf5;outline-offset:2px}
+button:disabled {opacity:.55;cursor:not-allowed}
+.primary {background:#e9e9e3;color:#151617;border-color:#e9e9e3}
+.primary:hover {background:#fff;color:#111;border-color:#fff}
+label {font-size:.79rem;color:var(--console-text);font-weight:650}
+label select,label input,.editor-grid input,.editor-grid select {background:var(--console-inset);color:var(--console-text);border-color:#747774}
+input::placeholder {color:#b3b4af;opacity:1}
+input[type=number],input[type=datetime-local],input[type=date],td,.metric strong {font-variant-numeric:tabular-nums}
+fieldset {min-width:0}
+#job-status,.editor-readout {background:#1a1c1d;color:#e3e4df;border-left:3px solid #b8bab6}
+#error,.editor-error {background:#302a2a;color:#fff;border-left:3px solid #f1dedb;border-radius:0}
+.editor-hero {background:var(--console-surface);border:1px solid var(--console-rule);border-radius:3px;color:var(--console-text);padding:22px 24px;margin-bottom:16px}
+.editor-hero h2 {font:700 clamp(1.35rem,2.8vw,2rem)/1.12 var(--display-face);letter-spacing:-.045em;color:#f6f6f2}
+.editor-hero .eyebrow {color:var(--console-secondary)}
+.editor-hero p:not(.eyebrow) {color:var(--console-secondary);font-size:.88rem}
+.editor-hero-tag {color:var(--console-secondary);border:1px solid #5a5d5b}
+.editor-hero-tag strong {color:var(--console-text)}
+.editor-step {padding:22px}
+.step-number {color:var(--console-text);background:#303233;border:1px solid #757875;border-radius:2px}
+.step-head p {color:var(--console-secondary)}
+.editor-grid [aria-invalid="true"],input[aria-invalid="true"],select[aria-invalid="true"] {border:2px solid #fff;color:#fff;background:#302a2a}
+.record-count {background:#1a1b1c;color:var(--console-text);border-color:#666968;border-radius:2px}
+.editor-record {background:#252728;border:1px solid #5d605e;border-radius:3px}
+.record-summary {color:var(--console-text)}
+.record-index,.record-meta {color:var(--console-secondary)}
+.editor-record[open] .record-summary {background:#303233;border-bottom:1px solid #5d605e;border-radius:2px 2px 0 0}
+.record-body {background:#212324;border-radius:0 0 2px 2px}
+.copy-tools {color:var(--console-secondary)}
+.editor-actions [aria-pressed="true"] {background:#e9e9e3;border-color:#e9e9e3;color:#171819}
+.advanced-controls {background:#1c1e1f;border:1px solid #606361;border-radius:3px}
+.inline-button {background:transparent;border:0;color:#f4f4ef}
+.inline-button:hover {background:transparent;color:white}
+.catalog-section-title,.catalog-id {color:var(--console-secondary)}
+.catalog-source {color:#f0f0eb;text-decoration:underline}
+.catalog-source-note {color:var(--console-secondary)}
+.result-header {border-left:3px solid #aaa}
+.metric {background:#1b1d1e;border:1px solid #555856;border-radius:3px}
+.metric span,.config-grid strong {color:var(--console-secondary)}
+th {background:#303233;color:#f0f0eb}
+td,th {border-bottom:1px solid #515453}
+tr.selected {background:#3c3f3e}
+.badge {border-radius:2px;border:1px solid #9b9d98}
+.good {background:#393d3b;color:#fff}.bad {background:#423838;color:#fff}
+.empty {background:#302f2b;border-left:3px solid #d2d0c7;color:#fff}
+.svg-wrap svg {background:#fcfcfa;border:1px solid #aeb0ac;border-radius:2px;filter:grayscale(1)}
+.chart-text,.chart-title,.layout-label,.layout-id {fill:#1c2223}
+footer {color:var(--console-secondary)}
+@media(max-width:1100px) {main {grid-template-columns:240px minmax(0,1fr)}}
+@media(max-width:760px) {
+  body > header {padding:14px 16px}.pill {display:none}
+  .bench-nav {padding:0 8px;flex-wrap:nowrap}
+  .bench-nav button {padding:10px 13px}
+  main {display:block;padding:16px 12px}
+  .card,.editor-step {padding:16px}
+  .editor-hero {padding:18px}
+}
+@media(prefers-reduced-motion:reduce) {*,*::before,*::after {scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* The preset sidebar exists only in Ejecutar; other sections use the full canvas. */
+@media(min-width:761px) {
+  main {display:flex;align-items:flex-start}
+  main > aside {flex:0 0 280px}
+  main > .workspace {flex:1 1 0;min-width:0}
+}
+@media(min-width:761px) and (max-width:1100px) {main > aside {flex-basis:240px}}
+/* Chart strokes are generated in light monochrome by the renderer. */
+.svg-wrap svg {background:#202223;border-color:#5d605e;filter:none}
+.chart-text,.chart-title,.layout-label {fill:#eeeeea}
+.layout-id {fill:#111}
+.chart-grid {stroke:#555856}
