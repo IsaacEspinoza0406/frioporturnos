@@ -407,9 +407,53 @@ function selectDesign(){
 const NS='http://www.w3.org/2000/svg';
 function svgNode(tag,attrs={},text){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text!==undefined)n.textContent=text;return n;}
 function svgRoot(target,box,title){const svg=svgNode('svg',{viewBox:box,role:'img','aria-label':title});svg.append(svgNode('title',{},title));$(target).replaceChildren(svg);return svg;}
+// Proyección ortográfica: las dimensiones y posiciones proceden del evaluador.
+function isoPoint(x,y,z){return [(x-y)*0.866,(x+y)*0.5-z];}
+function isoPolygon(svg,points,attrs){svg.append(svgNode('polygon',{points:points.map(p=>isoPoint(...p).join(',')).join(' '),...attrs}));}
+function isoBox(svg,x,y,z,l,w,h,fill,label,dashed=false){
+ const edge={stroke:'#121414','stroke-width':0.55,'stroke-linejoin':'round',...(dashed?{'stroke-dasharray':'2 1'}:{})};
+ const group=svgNode('g',{'aria-label':label});group.append(svgNode('title',{},label));
+ isoPolygon(group,[[x,y,z],[x+l,y,z],[x+l,y,z+h],[x,y,z+h]],{...edge,fill,opacity:.86});
+ isoPolygon(group,[[x+l,y,z],[x+l,y+w,z],[x+l,y+w,z+h],[x+l,y,z+h]],{...edge,fill,opacity:.64});
+ isoPolygon(group,[[x,y,z+h],[x+l,y,z+h],[x+l,y+w,z+h],[x,y+w,z+h]],{...edge,fill,opacity:1});
+ svg.append(group);
+}
+function renderIsometric(e,packages){
+ const c=e.candidate,L=c.exterior.length,W=c.exterior.width,H=c.exterior.height,b=c.body_mm/10,d=c.divider_mm/10;
+ const x1=c.door1_mm/10,xd=x1+e.interiors_cm[0].length,x2=xd+d;
+ const corners=[];for(const x of [0,L])for(const y of [0,W])for(const z of [0,H])corners.push(isoPoint(x,y,z));
+ const xs=corners.map(p=>p[0]),ys=corners.map(p=>p[1]),pad=22;
+ const minX=Math.min(...xs)-pad,minY=Math.min(...ys)-pad,maxX=Math.max(...xs)+pad,maxY=Math.max(...ys)+pad;
+ const svg=svgRoot('layout',`${minX} ${minY} ${maxX-minX} ${maxY-minY}`,'Perspectiva isométrica del contenedor, vista con paredes recortadas; no valida descarga ni estabilidad');
+ // Aristas exteriores discontinuas: muestran el volumen completo sin ocultar el interior.
+ const frame=svgNode('g',{fill:'none',stroke:'#9a9e9a','stroke-width':.45,'stroke-dasharray':'2 2'});
+ for(const points of [[[0,0,0],[L,0,0],[L,W,0],[0,W,0],[0,0,0]],[[0,0,H],[L,0,H],[L,W,H],[0,W,H],[0,0,H]],[[0,0,0],[0,0,H]],[[L,0,0],[L,0,H]],[[0,W,0],[0,W,H]],[[L,W,0],[L,W,H]]])
+  frame.append(svgNode('polyline',{points:points.map(p=>isoPoint(...p).join(',')).join(' ')}));
+ svg.append(frame);
+ // Planta de cada cámara y divisor: sin paredes opacas que oculten los pedidos.
+ for(const [x,s] of [[x1,e.interiors_cm[0]],[x2,e.interiors_cm[1]]])
+  isoPolygon(svg,[[x,b,b],[x+s.length,b,b],[x+s.length,b+s.width,b],[x,b+s.width,b]],{fill:'#434645',stroke:'#b8bcb9','stroke-width':.6});
+ isoBox(svg,xd,b,b,d,e.interiors_cm[0].width,Math.min(e.interiors_cm[0].height,e.interiors_cm[1].height),'#858986','Divisor');
+ const objects=[...e.coolant_reservations.map(p=>({...p,coolant:true})),...packages.map(p=>({...p,coolant:false}))];
+ objects.sort((a,b)=>(a.compartment===1?x1:x2)+a.origin_cm[0]+a.origin_cm[1]+a.origin_cm[2] - ((b.compartment===1?x1:x2)+b.origin_cm[0]+b.origin_cm[1]+b.origin_cm[2]));
+ for(const p of objects){const [ox,oy,oz]=p.origin_cm,[l,w,h]=p.size_cm,x=(p.compartment===1?x1:x2)+ox,y=b+oy,z=b+oz;
+  const color=p.coolant?'#777':palette[e.loaded.findIndex(q=>q.id===p.id)%palette.length];
+  isoBox(svg,x,y,z,l,w,h,color,`${p.coolant?'Refrigerante':p.id} · C${p.compartment} · origen ${p.origin_cm.map(v=>num(v,2)).join(', ')} cm · medidas ${p.size_cm.map(v=>num(v,2)).join(' × ')} cm`,p.coolant);
+  if(!p.coolant&&l>=18&&w>=12){const [tx,ty]=isoPoint(x+l/2,y+w/2,z+h);svg.append(svgNode('text',{x:tx,y:ty,'text-anchor':'middle','dominant-baseline':'central',fill:'#111','font-size':Math.min(3.5,l/5,w/3),'font-family':'monospace'},p.id));}
+ }
+ for(const [x,label] of [[0,'PUERTA 1'],[L,'PUERTA 2']]){const [px,py]=isoPoint(x,W/2,0);svg.append(svgNode('text',{x:px,y:py+9,fill:'#eeeeea','font-size':3.5,'font-family':'monospace','text-anchor':'middle'},label));}
+}
 function renderLayout(){
  const e=design,c=e.candidate,L=c.exterior.length,W=c.exterior.width,b=c.body_mm/10,d=c.divider_mm/10,t1=c.door1_mm/10,t2=c.door2_mm/10;
  const s=e.interiors_cm,x1=t1,xd=x1+s[0].length,x2=xd+d;
+ const bases=[...new Set(e.loaded.map(p=>p.origin_cm[2]))].sort((a,b)=>a-b), layer=$('layer-selector').value;
+ const packages=e.loaded.filter(p=>layer==='all'||p.origin_cm[2]===bases[Number(layer)]).sort((a,b)=>a.origin_cm[2]-b.origin_cm[2]);
+ if($('layout-view').value==='isometric'){
+  renderIsometric(e,packages);
+  $('layout-caption').textContent=`${packages.length} de ${e.loaded.length} pedidos en este nivel. Paredes recortadas para ver el interior; algunas piezas pueden quedar ocultas por la perspectiva. Consulta el plano superior y las coordenadas para inspección precisa.`;
+  $('placements').innerHTML=table(['Pedido','C','Origen X, Y, Z (cm)','Dimensiones orientadas L, W, H (cm)'],e.loaded.map(p=>[esc(p.id),esc(p.compartment),p.origin_cm.map(v=>num(v,3)).join(', '),p.size_cm.map(v=>num(v,3)).join(', ')]));
+  updateDownload();return;
+ }
  const svg=svgRoot('layout',`-12 -17 ${L+24} ${W+40}`,'Vista superior a escala del contenedor; X largo, Y ancho; coordenadas en centímetros');
  svg.append(svgNode('rect',{x:0,y:0,width:L,height:W,fill:'#363636',stroke:'#dddddd','stroke-width':0.6}));
  [[x1,s[0]],[x2,s[1]]].forEach(([x,s],i)=>{
@@ -423,8 +467,6 @@ function renderLayout(){
  });
  for(const p of e.coolant_reservations){const x=(p.compartment===1?x1:x2)+p.origin_cm[0],y=b+p.origin_cm[1];
   svg.append(svgNode('rect',{x,y,width:p.size_cm[0],height:p.size_cm[1],fill:'#d0d0d0','fill-opacity':.6,stroke:'#eeeeee','stroke-dasharray':'2 1','stroke-width':.3}));}
- const bases=[...new Set(e.loaded.map(p=>p.origin_cm[2]))].sort((a,b)=>a-b), layer=$('layer-selector').value;
- const packages=e.loaded.filter(p=>layer==='all'||p.origin_cm[2]===bases[Number(layer)]).sort((a,b)=>a.origin_cm[2]-b.origin_cm[2]);
  for(const p of packages){const index=e.loaded.findIndex(item=>item.id===p.id),x=(p.compartment===1?x1:x2)+p.origin_cm[0],y=b+p.origin_cm[1];
    const rect=svgNode('rect',{x,y,width:p.size_cm[0],height:p.size_cm[1],fill:palette[index%palette.length],'fill-opacity':.72,stroke:'#262626','stroke-width':.5});
    rect.append(svgNode('title',{},`${p.id} · C${p.compartment} · origen ${p.origin_cm.map(v=>num(v,3)).join(', ')} cm · tamaño ${p.size_cm.map(v=>num(v,3)).join(' × ')} cm`));svg.append(rect);
@@ -541,7 +583,7 @@ async function init(){try{
  $('scenario').addEventListener('change',scenarioChanged);$('climate').addEventListener('change',inputContext);
  $('run-form').addEventListener('submit',e=>{e.preventDefault();execute('genetic');});$('compare-button').addEventListener('click',()=>execute('compare'));
  $('run-selector').addEventListener('change',selectRun);$('design-selector').addEventListener('change',selectDesign);
- $('layer-selector').addEventListener('change',renderLayout);$('package-selector').addEventListener('change',renderThermal);
+ $('layer-selector').addEventListener('change',renderLayout);$('layout-view').addEventListener('change',renderLayout);$('package-selector').addEventListener('change',renderThermal);
  try{
   roundEditor.init(options,await api('/api/catalog'),request=>startJob(request,'custom'));
   customReady=true;
