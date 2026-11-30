@@ -3,16 +3,25 @@
 import argparse
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from .catalogs import DEFAULT_CATALOG, load_catalog
 from .climate import ClimateProfile
 from .evaluation import InputError, InvalidDesign
 from .io import load_inputs, load_thermal_settings
-from .optimization import FitnessSettings, SearchContext, SearchParameters, compare_searches, run_search
+from .optimization import (
+    ALGORITHM_VARIANTS,
+    PACKING_POLICIES,
+    FitnessSettings,
+    SearchContext,
+    SearchParameters,
+    compare_searches,
+    run_search,
+)
 
 
-def load_context(input_path, climate_path, catalog_path=DEFAULT_CATALOG):
+def load_context(input_path, climate_path, catalog_path=DEFAULT_CATALOG, capacity_model=None):
     round_, template = load_inputs(input_path)
     try:
         data = json.loads(Path(input_path).read_text(encoding="utf-8"))
@@ -20,12 +29,16 @@ def load_context(input_path, climate_path, catalog_path=DEFAULT_CATALOG):
                                      **data.get("optimization", {}).get("fitness", {})})
     except (TypeError, ValueError, AttributeError) as exc:
         raise InputError(f"Configuración de aptitud inválida: {exc}") from exc
+    thermal = load_thermal_settings(input_path)
+    if capacity_model is not None:
+        thermal = replace(thermal, capacity_model=capacity_model)
     return SearchContext(round_, template, ClimateProfile.load(climate_path), load_catalog(catalog_path),
-                         load_thermal_settings(input_path), fitness)
+                         thermal, fitness)
 
 
 def print_report(report):
-    print(f"{report['method']} | semilla {report['parameters']['seed']} | "
+    variant = report["parameters"].get("algorithm_variant", "classic")
+    print(f"{report['method']} ({variant}) | semilla {report['parameters']['seed']} | "
           f"evaluaciones {report['evaluations_performed']} | válidas {report['valid_evaluations']} | "
           f"válidos distintos {report['distinct_valid_designs']}")
     print(report["message"])
@@ -59,16 +72,36 @@ def main():
     parser.add_argument("--crossover", type=float, default=0.9)
     parser.add_argument("--mutation", type=float, default=0.2)
     parser.add_argument("--mutation-scale", type=float, default=0.1)
+    parser.add_argument("--variant", choices=ALGORITHM_VARIANTS, default="classic",
+                        help="Variante del algoritmo genético: classic (Fase 3) o enhanced (SBX y diversidad)")
+    parser.add_argument("--packing-policy", choices=PACKING_POLICIES, default="preference_genes",
+                        help="Política de empaque: preference_genes (claves continuas) o bilevel (heurística voraz)")
+    parser.add_argument("--capacity-model", choices=("fixed", "dynamic"), default="fixed",
+                        help="Modelo de capacitancia de cabina: fixed (8000 J/K) o dynamic (función de volumen)")
+    parser.add_argument("--sbx-eta", type=float, default=3.0)
+    parser.add_argument("--min-mutation-scale", type=float, default=0.02)
+    parser.add_argument("--diversity-distance", type=float, default=0.08)
+    parser.add_argument("--stagnation-generations", type=int, default=10)
     parser.add_argument("--export", required=True, help="Informe JSON con curvas de hasta tres finalistas por corrida")
     args = parser.parse_args()
     try:
-        context = load_context(args.input, args.climate, args.catalog)
-        params = SearchParameters(args.seed, args.population, args.budget, args.elites, args.tournament,
-                                  args.crossover, args.mutation, args.mutation_scale)
+        context = load_context(args.input, args.climate, args.catalog, capacity_model=args.capacity_model)
+        params = SearchParameters(
+            args.seed, args.population, args.budget, args.elites, args.tournament,
+            args.crossover, args.mutation, args.mutation_scale,
+            algorithm_variant=args.variant,
+            sbx_eta=args.sbx_eta,
+            min_mutation_scale=args.min_mutation_scale,
+            diversity_min_distance=args.diversity_distance,
+            stagnation_generations=args.stagnation_generations,
+            packing_policy=args.packing_policy,
+        )
         if args.mode == "run":
             report = run_search(context, args.method, params)
         else:
             report = compare_searches(context, args.seeds, params)
+        for run in report.get("runs", [report]):
+            run["capacity_model"] = context.thermal.capacity_model
         report["input_files"] = {"scenario": str(args.input), "climate": str(args.climate), "catalog": str(args.catalog)}
         target = Path(args.export)
         target.parent.mkdir(parents=True, exist_ok=True)

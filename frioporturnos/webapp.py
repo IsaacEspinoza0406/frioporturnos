@@ -19,7 +19,7 @@ from .climate_profiles import inventory as capital_inventory
 from .custom_scenarios import (CUSTOM_LIMITS, WEB_CATALOG_VERSION, CustomInputError,
                                build_custom_context, custom_catalog, custom_options, repeat_request, round_view)
 from .evaluation import InputError, InvalidDesign
-from .optimization import SearchCancelled, SearchParameters, compare_searches, run_search
+from .optimization import ALGORITHM_VARIANTS, SearchCancelled, SearchParameters, compare_searches, run_search
 from .optimize import load_context
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,6 +72,20 @@ def available_options():
     return {"scenarios": scenarios, "climates": climates,
             "custom_climates": custom_options(), "prepared_scenarios": scenario_list(), "custom_limits": dict(CUSTOM_LIMITS),
             "custom_catalog_version": WEB_CATALOG_VERSION, "saved": [{"id": key, "label": v["label"]} for key, v in SAVED.items()],
+            "algorithm_variants": [
+                {"id": "classic", "label": "Clásico · Fase 3 (BLX-0 y torneo con reemplazo)"},
+                {"id": "enhanced", "label": "Mejorado · SBX, diversidad y ranking de factibilidad"},
+                {"id": "nsga2", "label": "Multiobjetivo NSGA-II · Frente de Pareto y agolpamiento"},
+            ],
+            "packing_policies": [
+                {"id": "preference_genes", "label": "Evolución de claves continuas (estándar)"},
+                {"id": "bilevel", "label": "Bi-nivel voraz (prioridad y volumen determinista)"},
+            ],
+            "capacity_models": [
+                {"id": "fixed", "label": "Fija · 8,000 J/K (académica original)"},
+                {"id": "dynamic", "label": "Dinámica · función del volumen interior y paredes"},
+            ],
+            "recommended_enhanced_budget": 500,
             "limits": {"population": [2, 100], "budget": [1, 2000]}}
 
 
@@ -111,19 +125,30 @@ def saved_view(key):
 def validate_request(data):
     if not isinstance(data, dict):
         raise InputError("Se requiere un objeto JSON con los parámetros de corrida")
-    if set(data) - {"scenario", "climate", "seed", "population", "budget", "action"}:
+    required = {"scenario", "climate", "seed", "population", "budget", "action"}
+    if set(data) - (required | {"algorithm_variant", "packing_policy", "capacity_model"}):
         raise InputError("Parámetro de corrida desconocido")
     if (not isinstance(data.get("scenario"), str) or not isinstance(data.get("climate"), str) or
             data["scenario"] not in SCENARIOS or data["climate"] not in CLIMATES):
         raise InputError("Elija un escenario y un perfil climático disponibles")
     if data.get("action") not in ("genetic", "compare"):
         raise InputError("Acción inválida: elija algoritmo genético o comparación")
+    variant = data.get("algorithm_variant", "classic")
+    if not isinstance(variant, str) or variant not in ALGORITHM_VARIANTS:
+        raise InputError("Variante de algoritmo inválida")
+    packing_policy = data.get("packing_policy", "preference_genes")
+    if not isinstance(packing_policy, str) or packing_policy not in ("preference_genes", "bilevel"):
+        raise InputError("packing_policy inválida")
+    capacity_model = data.get("capacity_model", "fixed")
+    if not isinstance(capacity_model, str) or capacity_model not in ("fixed", "dynamic"):
+        raise InputError("capacity_model inválido")
     for key, minimum, maximum in (("seed", 0, 4294967295), ("population", 2, 100), ("budget", 1, 2000)):
         value = data.get(key)
         if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
             raise InputError(f"{key}: indique un entero entre {minimum} y {maximum}")
     return SearchParameters(seed=data["seed"], population_size=data["population"], budget=data["budget"],
-                            elite_count=min(2, data["population"] - 1))
+                            elite_count=min(2, data["population"] - 1), algorithm_variant=variant,
+                            packing_policy=packing_policy)
 
 
 class BusyError(ValueError):
@@ -192,10 +217,17 @@ class JobService:
             if custom:
                 data, params, context = custom.request, custom.parameters, custom.context
                 progress_parameters = {k: data[k] for k in ("climate", "action", "seed", "population", "budget")}
+                if "algorithm_variant" in data:
+                    progress_parameters["algorithm_variant"] = data["algorithm_variant"]
+                if "packing_policy" in data:
+                    progress_parameters["packing_policy"] = data["packing_policy"]
+                if "capacity_model" in data:
+                    progress_parameters["capacity_model"] = data["capacity_model"]
                 progress_parameters.update(scenario="custom", package_count=len(context.round.packages))
             else:
                 params = validate_request(data)
-                context = load_context(ROOT / SCENARIOS[data["scenario"]][1], ROOT / CLIMATES[data["climate"]][1])
+                context = load_context(ROOT / SCENARIOS[data["scenario"]][1], ROOT / CLIMATES[data["climate"]][1],
+                                       capacity_model=data.get("capacity_model"))
                 progress_parameters = deepcopy(data)
 
             key = uuid.uuid4().hex

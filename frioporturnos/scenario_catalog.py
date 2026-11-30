@@ -76,6 +76,25 @@ def _build():
         _scenario("escala-pequena", "06 · Escala", "Ronda de 4 pedidos", "Establecer una referencia de una ronda corta.", "4 pedidos con tamaños y masas variados.", "Compara carga, pendientes y tiempo de ejecución.", a),
         _scenario("escala-80", "06 · Escala", "Ronda de 80 pedidos", "Explorar una ronda grande bajo las mismas restricciones.", "80 pedidos con tamaños, masas y prioridades variadas.", "Filtra pedidos y compara carga, pendientes y tiempo de ejecución.", b),
     ])
+    doors = _base(2)
+    # Parámetros fijados tras una corrida real local que produjo ambos compartimentos.
+    doors.update(seed=5, population=30, budget=300)
+    doors["round"]["vehicle"] = {"space": {"length": 220, "width": 140, "height": 160},
+                                  "max_loaded_mass_kg": 110, "coolant_available_kg": 10}
+    doors["round"]["stops"] = [
+        {"id": "Parada-A", "arrival": "2025-04-15T10:40", "opening_seconds": 60},
+        {"id": "Parada-B", "arrival": "2025-04-15T11:20", "opening_seconds": 60},
+    ]
+    for index, package in enumerate(doors["round"]["packages"]):
+        package.update(size={"length": 90, "width": 100, "height": 100},
+                       stop_id=f"Parada-{chr(65 + index)}", initial_c=-20, min_c=-35, max_c=35,
+                       window_start="2025-04-15T10:00", window_end="2025-04-15T12:00")
+    rows.append(_scenario("dos-paradas-dos-compartimentos", "07 · Acomodo y puertas",
+                          "Dos paradas · dos compartimentos",
+                          "Demostrar aperturas asociadas a dos paradas y carga distribuida entre compartimentos.",
+                          "Dos paquetes voluminosos en paradas distintas; el cromosoma decide dimensiones y divisor.",
+                          "En la tabla de finalistas busca «C1 y C2» en Compartimentos con pedidos y abre ese diseño. Comprueba los eventos de Parada-A y Parada-B; no todos los finalistas necesariamente ocupan ambos compartimentos.",
+                          doors))
     invalid = _base(); invalid["round"]["end"] = "2025-04-15T09:00"
     rows.append(_scenario("entrada-invalida", "Validación", "Fin anterior a la salida",
                           "Comprobar la validación antes de simular.",

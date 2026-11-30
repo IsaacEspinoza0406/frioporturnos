@@ -129,3 +129,82 @@ Estos experimentos no demuestran superioridad general ni que se encontró el
 óptimo global. La calidad térmica sigue dependiendo del modelo académico de
 Fase 2. La Fase 4 podrá representar el acomodo, las curvas y la evolución sin
 cambiar lo evaluado en estos informes. Esa interfaz no se implementa aquí.
+
+## Variante evolutiva mejorada (`enhanced`)
+
+Para mitigar las patologías de muestreo del algoritmo genético clásico (convergencia prematura, clones en el archivo de finalistas, pérdida de factibilidad ante límites estrictos y desacoplamiento de genes correlacionados), el sistema introduce la variante evolutiva opcional `enhanced`. La variante `classic` permanece como predeterminada, preservando la reproducibilidad bit a bit de los informes históricos de Fase 3 y 4.
+
+### 1. Operadores de recombinación y selección
+- **Cruce SBX (*Simulated Binary Crossover*):** Con probabilidad $p_c = 0.90$ y parámetro de distribución $\eta = 2.0$, simula la distribución de probabilidad de recombinación de un cruce monomodal en variables continuas.
+- **Co-adaptación de espesores y materiales:** El espesor de pared y puertas hereda el valor del padre del cual provino el material categórico, evitando recortar arbitrariamente espesores con intervalos incompatibles entre materiales disímiles.
+- **Mezcla simplex de refrigerante:** La masa total y la fracción de refrigerante se mapean a un simplex continuo $[m_1, m_2]$ con cota superior $m_1 + m_2 \le M_{\max}$. El cruce opera en este simplex decodificado y normaliza el resultado, garantizando conservación estricta de la restricción física sin penalización destructiva.
+- **Torneo sin reemplazo:** La selección por torneo ($k=3$) extrae candidatos sin reemplazo durante la ronda de emparejamiento. Si la población contiene al menos dos individuos con genotipo disímil, el algoritmo prohíbe el auto-emparejamiento ($P_1 \neq P_2$), eliminando la pérdida de diversidad por clonación inadvertida durante el cruce.
+
+### 2. Mutación adaptativa y reflexión de fronteras
+- **Reflexión en límites de caja:** Cuando la perturbación gaussiana supera los límites $[l_i, u_i]$, el valor no se trunca artificialmente en la frontera; se refleja hacia el interior del intervalo admisible ($x' = 2u - x$ o $x' = 2l - x$), evitando la acumulación de densidad probabilística en los bordes del espacio de diseño.
+- **Escalado adaptativo por estancamiento:** La escala de desviación estándar $\sigma_g = \sigma_0 \cdot s(g)$ decae exponencialmente según las generaciones consecutivas sin mejora global en la mejor aptitud:
+  $$s(g) = s_{\min} + (1 - s_{\min})\exp\left(-\frac{g_{\text{estancado}}}{\tau}\right)$$
+  con $\sigma_0 = 0.10 \cdot (u_i - l_i)$, $s_{\min} = 0.25$ y $\tau = 5$ generaciones. Esto transiciona dinámicamente la búsqueda desde exploración amplia hacia refinamiento local (*fine-tuning*).
+
+### 3. Gradiente de factibilidad ante escasez de válidos
+- Cuando una generación no posee individuos físicamente válidos (frecuente en escenarios con vehículos restrictivos o refrigerante escaso), el algoritmo clásico clasifica a todos con aptitud nula (`null`) y realiza una deriva aleatoria no informada.
+- La variante `enhanced` asigna un rango de selección negativo proporcional a la suma de violaciones de temperatura y exceso volumétrico:
+  $$F_{\text{inviable}} = -\sum_{p \in \text{paquetes}} \max(0, T_p - T_{\max, p}) - \lambda_{\text{geom}} \Delta V$$
+  Esto induce una presión de selección direccionada hacia la frontera del espacio factible, permitiendo recuperar poblaciones viables donde el algoritmo clásico colapsa.
+
+### 4. Archivo finalista con nichos de diversidad fenotípica
+- El archivo de finalistas (`FinalistArchive`) descarta soluciones redundantes mediante una distancia euclidiana métrica normalizada en el espacio fenotípico (dimensiones normalizadas, espesores y masas relativas de refrigerante):
+  $$d(A, B) = \frac{1}{\sqrt{D}} \left\| \hat{x}_A - \hat{x}_B \right\|_2$$
+- Un candidato válido sólo ingresa al archivo si $d(A, B) \ge d_{\min} = 0.08$ respecto a todos los miembros existentes con aptitud superior o igual, o si su aptitud supera la del miembro más cercano en el nicho. Esto garantiza que los finalistas reportados ofrezcan alternativas de ingeniería genuinamente diferenciadas y no variantes idénticas a escala milimétrica.
+
+### 5. Presupuesto sugerido y activación
+- CLI: `--variant enhanced --budget 500` en [`frioporturnos/optimize.py`](../frioporturnos/optimize.py).
+- API Web / Editor: Parámetro `"algorithm_variant": "enhanced"` en la solicitud JSON enviada a `/api/solve`. Se expone el botón de presupuesto sugerido (500 evaluaciones) en la interfaz gráfica.
+
+### 6. Desacoplamiento algorítmico bi-nivel (`packing_policy`)
+- **Evolución estándar (`preference_genes`, predeterminado):** Los $n$ genes de empaque $r_{9 \dots 9+n-1} \in [0, 1]$ evolucionan conjuntamente con la caja mediante mutación y cruce, ordenándose con `argsort`.
+- **Modo bi-nivel (`bilevel`):** Desacopla la optimización continua de la estiba combinatoria 3D. Se calcula un vector de claves de preferencia determinista y voraz $k_p^* \in [0.02, 1.0]$ ordenado por $(-\text{prioridad}, -\text{volumen}, \text{id})$. Los operadores SBX y mutación actúan estrictamente sobre los 9 genes físicos y 3 materiales, reduciendo la dimensionalidad activa de $12 + n$ a 12 variables constantes y eliminando la deriva neutral en el ordenamiento de carga.
+- Activación en CLI: `--packing-policy bilevel`. En API JSON: `"packing_policy": "bilevel"`.
+
+### 7. Modelo de capacitancia térmica (`capacity_model`)
+- **Fija (`fixed`, predeterminada):** $C_{\text{comp}} = 8\,000\text{ J/K}$ por compartimento. Conserva idénticas las huellas SHA-256 de auditoría histórica de Fase 3.
+- **Dinámica (`dynamic`):** $C_{\text{comp}, i}$ se calcula dinámicamente según el volumen interior y la masa superficial interna de las paredes, escalando la inercia térmica en función del tamaño del contenedor diseñado.
+- Activación en CLI: `--capacity-model dynamic`. En API JSON: `"capacity_model": "dynamic"`.
+
+## Variante multiobjetivo Pareto (`nsga2`)
+
+Para eliminar la dependencia de ponderaciones escalares arbitrarias ($w_1, w_2, w_3, C_{\text{ref}}, M_{\text{ref}}$) y encontrar el verdadero frente de soluciones no dominadas, el sistema incorpora el algoritmo multiobjetivo **NSGA-II** (*Non-dominated Sorting Genetic Algorithm II*, Deb et al., 2002).
+
+### 1. Vector de objetivos en competencia
+La optimización busca simultáneamente:
+1. $f_1(\mathbf{x}) = \text{completitud\_termica\_pct} \in [0, 100]\%$ (**Maximizar**)
+2. $f_2(\mathbf{x}) = \text{costo\_MXN} \in \mathbb{R}^+$ (**Minimizar**)
+3. $f_3(\mathbf{x}) = \text{masa\_kg} \in \mathbb{R}^+$ (**Minimizar**)
+
+### 2. Dominancia de Pareto restringida (*Feasibility-First*)
+Un candidato $A$ domina a $B$ ($A \prec B$) según las reglas rigurosas de Deb:
+1. Si $A$ es factible (válido térmicamente) y $B$ es inviable, $A \prec B$.
+2. Si ambos son inviables, $A \prec B$ si su penalización de violación de restricciones es estrictamente menor: $\text{violation}(A) < \text{violation}(B)$.
+3. Si ambos son factibles, $A \prec B$ si $A$ no es peor que $B$ en ningún objetivo ($f_1(A) \ge f_1(B)$, $f_2(A) \le f_2(B)$, $f_3(A) \le f_3(B)$) y es estrictamente mejor en al menos uno.
+
+### 3. Ordenamiento rápido no dominado y distancia de agolpamiento
+- **Partición en frentes de Pareto ($F_0, F_1, \dots$):** Algoritmo $O(M N^2)$ que descompone la población combinada $R_t = P_t \cup Q_t$ ($2N$ individuos) en capas jerárquicas de no dominancia.
+- **Distancia de agolpamiento (*Crowding Distance*):** En cada frente, las soluciones frontera extrema reciben distancia $\infty$, mientras que los puntos interiores reciben la distancia euclidiana normalizada entre sus vecinos adyacentes en el espacio tridimensional de objetivos.
+- **Operador de comparación agolpada ($\prec_n$):** En los torneos de selección, se prefiere menor rango de frente; a igual rango, mayor distancia de agolpamiento.
+
+### 4. Selección ambiental elitista generacional $(\mu + \lambda)$
+La población de la siguiente generación $P_{t+1}$ se llena frente por frente. El frente que supera la capacidad $N$ se trunca ordenando sus miembros por distancia de agolpamiento descendente, preservando tanto las soluciones extremas como las regiones con mayor dispersión y compromiso en el frente de Pareto.
+
+### 5. Archivo de finalistas multiobjetivo
+`FinalistArchive(use_pareto=True)` almacena las soluciones no dominadas globales de toda la búsqueda. Los hasta 3 finalistas exportados priorizan las alternativas del frente $F_0$ con máxima distancia de agolpamiento y diversidad fenotípica, brindando al ingeniero logístico un abanico claro de disyuntivas: máximo cumplimiento térmico, mínimo costo o menor masa transportada.
+
+### 6. Activación y verificación
+- CLI: `--variant nsga2` en [`frioporturnos/optimize.py`](../frioporturnos/optimize.py). Compatible con `--packing-policy bilevel` y `--capacity-model dynamic`.
+- API Web / Editor: `"algorithm_variant": "nsga2"` en la solicitud JSON.
+- Auditoría: Todos los informes generados con `nsga2` son auditables de forma independiente mediante [`frioporturnos/verify_search.py`](../frioporturnos/verify_search.py).
+
+## Identidad aproximada y reproducción de auditoría
+
+Los finalistas se deduplican por configuración y acomodo con valores numéricos redondeados a seis decimales en las unidades de entrada; la firma ignora las claves de preferencia, pero distingue material y posiciones. Esta resolución es una convención de visualización, no una tolerancia mecánica certificada. El identificador exacto original se conserva para trazabilidad. El conteo de diseños distintos del registro sigue usando identidad exacta y puede diferir de la cantidad de alternativas mostradas.
+
+Para una comprobación más fuerte, el verificador CLI acepta `--replay`: vuelve a ejecutar cada búsqueda con la semilla y parámetros registrados y compara registros, historia y finalistas, además de reevaluar estos últimos. Consume de nuevo el presupuesto de cada método, no es prueba de realidad física y requiere la misma versión del programa, insumos y entorno numérico. Los informes antiguos o generados con otra versión pueden no reproducirse; sin `--replay` se comprueban finalistas y consistencia estructural disponible, no toda la evolución.

@@ -99,12 +99,17 @@
           <details class="advanced-controls" id="optimization-advanced">
             <summary>Parámetros avanzados</summary>
             <div class="editor-grid">
+              <label>Variante del algoritmo<select id="custom-algorithm-variant" data-path="algorithm_variant"></select></label>
+              <label>Política de empaque<select id="custom-packing-policy" data-path="packing_policy"></select></label>
+              <label>Modelo de capacitancia<select id="custom-capacity-model" data-path="capacity_model"></select></label>
               <label>Referencia de costo (MXN)<input id="reference-cost" type="number" data-path="fitness.cost_reference_mxn" min="0.000001" step="any" value="10000" required></label>
               <label>Referencia de masa (kg)<input id="reference-mass" type="number" data-path="fitness.mass_reference_kg" min="0.000001" step="any" value="110" required></label>
               <label>Semilla de búsqueda<input id="custom-seed" type="number" data-path="seed" min="0" max="4294967295" step="1" value="41" required></label>
               <label>Tamaño de la población<input id="custom-population" type="number" data-path="population" min="2" max="100" step="1" value="20" required></label>
               <label>Evaluaciones por método<input id="custom-budget" type="number" data-path="budget" min="1" max="2000" step="1" value="120" required></label>
             </div>
+            <p id="algorithm-variant-hint" class="muted"></p>
+            <button id="apply-enhanced-budget" type="button" hidden>Aplicar presupuesto sugerido (500)</button>
           </details>
         </section>
         <div class="editor-submit" hidden>
@@ -135,6 +140,9 @@
         <p id="input-context" class="muted"></p>
         <div class="fields"><label>Semilla<input id="seed" type="number" min="0" max="4294967295" value="41" required></label><label>Población<input id="population" type="number" min="2" max="100" value="20" required></label></div>
         <label>Evaluaciones por método<input id="budget" type="number" min="1" max="2000" value="120" required></label>
+        <label>Variante del algoritmo<select id="algorithm-variant"></select></label>
+        <label>Política de empaque<select id="packing-policy"></select></label>
+        <label>Modelo de capacitancia<select id="capacity-model"></select></label>
         <button type="submit" class="primary" id="run-button">Optimizar este ejemplo</button>
         <button type="button" id="compare-button">Comparar métodos en este ejemplo</button>
       </fieldset></form>
@@ -157,6 +165,7 @@
       <h3>Pedidos pendientes</h3><div id="pending" class="table-wrap"></div>
       <details class="compact-disclosure"><summary>Especificaciones del diseño</summary><div id="design-description"></div></details>
       <h3>Acomodo · vista superior a escala</h3>
+      <p class="muted">Representación geométrica simulada del acomodo. No comprueba estabilidad mecánica ni maniobras de descarga.</p>
       <div class="section-head"><p class="muted">Elige un nivel para distinguir los pedidos apilados. Las puertas están en extremos opuestos.</p><label>Nivel de apilado<select id="layer-selector"></select></label></div>
       <div id="layout" class="svg-wrap"></div><p id="layout-caption" class="muted"></p><details class="compact-disclosure"><summary>Coordenadas y medidas del acomodo</summary><div id="placements" class="table-wrap"></div></details>
       <h3>Temperatura hasta la entrega</h3><label class="compact">Paquete cargado<select id="package-selector"></select></label>
@@ -171,6 +180,7 @@
           <label>Capital de referencia<select id="repeat-climate" required></select></label>
           <label>Fecha de comparación<input id="repeat-date" type="date" required></label>
         </div>
+        <p id="repeat-date-hint" class="muted" aria-live="polite"></p>
         <button type="submit" id="repeat-submit">Repetir esta corrida</button>
       </fieldset></form>
       <p id="repeat-error" class="editor-error" role="alert" hidden></p>
@@ -183,7 +193,7 @@
     <section class="card" id="comparison-section" hidden><h2>Comparación de métodos</h2><p id="comparison-message"></p><div id="comparison-table" class="table-wrap"></div></section>
     <details class="card secondary-panel">
       <summary>Detalles técnicos de la búsqueda</summary>
-      <p id="search-diagnostics" class="muted"></p><p class="muted">El cumplimiento según prioridad suma las prioridades de los pedidos que cumplen y las divide entre la suma de las prioridades de todos los pedidos.</p><p id="fitness-description" class="muted"></p>
+      <p id="search-diagnostics" class="muted"></p><p class="muted">El cumplimiento según prioridad suma las prioridades de los pedidos que cumplen y las divide entre la suma de las prioridades de todos los pedidos.</p><p id="fitness-description" class="muted"></p><p id="algorithm-details" class="muted"></p>
     <section class="card"><h2 id="history-title">Evolución de la aptitud</h2><p>Línea continua: mejor válido de la población · línea discontinua: promedio de válidos. Un hueco significa que no hubo válidos.</p><div id="history-chart" class="svg-wrap"></div><div id="history-table" class="table-wrap"></div></section>
     <section class="card" id="common-history-section" hidden><h2>Mejor aptitud acumulada por evaluaciones</h2><p>Línea continua: primer método · línea discontinua: segundo método; consulta la tabla para identificar cada uno. Cada curva usa sus evaluaciones acumuladas como eje común. Los inválidos y duplicados consumen presupuesto en ambos métodos.</p><div id="common-history" class="svg-wrap"></div></section>
     </details>

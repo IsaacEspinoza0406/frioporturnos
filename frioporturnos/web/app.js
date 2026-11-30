@@ -123,6 +123,9 @@ async function openSaved(id, navigate=true){
    showView(data);
    $('scenario').value=data.scenario_id;scenarioChanged();$('climate').value=data.climate_id;inputContext();
    $('seed').value=data.default_seed;$('population').value=run.parameters.population_size;$('budget').value=run.parameters.budget;
+   if($('algorithm-variant')) $('algorithm-variant').value=run.parameters.algorithm_variant||'classic';
+   if($('packing-policy')) $('packing-policy').value=run.parameters.packing_policy||'preference_genes';
+   if($('capacity-model')) $('capacity-model').value=run.parameters.capacity_model||'fixed';
    jobStatus('Resultado guardado abierto. Ejecutar iniciará una búsqueda nueva con los campos seleccionados.','preset');
    if(navigate) setPanel('results',true);
  }catch(e){error(e.message);}finally{setBusy(false);}
@@ -130,7 +133,10 @@ async function openSaved(id, navigate=true){
 function execute(action){
  if(busy||!$('run-form').reportValidity())return;
  return startJob({scenario:$('scenario').value,climate:$('climate').value,seed:Number($('seed').value),
-   population:Number($('population').value),budget:Number($('budget').value),action},'preset');
+   population:Number($('population').value),budget:Number($('budget').value),
+   algorithm_variant:$('algorithm-variant')?.value||'classic',
+   packing_policy:$('packing-policy')?.value||'preference_genes',
+   capacity_model:$('capacity-model')?.value||'fixed',action},'preset');
 }
 function monitorError(message=''){
  $('job-monitor-error').textContent=message;
@@ -234,6 +240,14 @@ function repeatDateLimits(){
  if(!profile)return;
  $('repeat-date').min=localDateFromUtc(profile.period_start,profile.timezone).slice(0,10);
  $('repeat-date').max=localDateFromUtc(profile.period_end,profile.timezone).slice(0,10);
+ const day=$('repeat-date').value;
+ const hint=$('repeat-date-hint');
+ if(hint){
+  const covered=day>=$('repeat-date').min&&day<=$('repeat-date').max;
+  hint.textContent=covered
+   ? `Fecha conservada: ${day}. El perfil seleccionado tiene cobertura para esta fecha.`
+   : `La fecha ${day||'original'} se conserva; el perfil seleccionado no tiene cobertura. Elige una fecha disponible para continuar.`;
+ }
 }
 function renderClimateStudy(data, pair){
  const isCustom=data.scenario_id==='custom'&&!!data.job_id;
@@ -246,10 +260,10 @@ function renderClimateStudy(data, pair){
  if(!available.length){$('repeat-controls').disabled=true;$('repeat-error').hidden=false;$('repeat-error').textContent='No hay perfiles de capital para comparar en este equipo.';return;}
  repeatDateLimits();
  const date=$('repeat-date');
- const currentDay=data.scenario.departure.slice(0,10), nextDay=new Date(currentDay+'T00:00:00Z');
- nextDay.setUTCDate(nextDay.getUTCDate()+1);
- const next=nextDay.toISOString().slice(0,10);
- date.value=next>date.max?currentDay:next;
+ // La comparación parte de la misma fecha local. Si el perfil no la cubre,
+ // se informa sin sustituirla por otra fecha de manera silenciosa.
+ date.value=data.scenario.departure.slice(0,10);
+ repeatDateLimits();
  repeatError('');
  const comparison=data.climate_comparison;
  climateStudy=pair||(comparison?{
@@ -297,11 +311,12 @@ function renderComparison(){
  const comparison=!!view.report.runs;$('comparison-section').hidden=!comparison;$('common-history-section').hidden=!comparison;
  if(!comparison)return;
  const summary=view.report.summary;
- $('comparison-table').innerHTML=table(['Semilla','Método','Mejor aptitud','Evaluaciones','Válidos distintos'],summary.map(r=>[esc(r.seed),r.method==='genetic'?'AG':'Aleatoria',num(r.best_fitness,6),esc(r.evaluations),esc(r.distinct_valid_designs)]));
+ const pareto=view.report.runs.some(r=>r.parameters.algorithm_variant==='nsga2');
+ $('comparison-table').innerHTML=table(['Semilla','Método',pareto?'Aptitud del primer representante':'Mejor aptitud','Evaluaciones','Válidos distintos'],summary.map(r=>[esc(r.seed),r.method==='genetic'?'AG':'Aleatoria',num(r.best_fitness,6),esc(r.evaluations),esc(r.distinct_valid_designs)]));
  const winners=[];
  for(const seed of view.report.seeds){const rows=summary.filter(r=>r.seed===seed),a=rows.find(r=>r.method==='genetic')?.best_fitness,b=rows.find(r=>r.method==='random')?.best_fitness;
   winners.push(`Semilla ${seed}: ${a==null&&b==null?'sin soluciones':a==null?'gana aleatoria':b==null?'gana AG':a===b?'empate':a>b?'gana AG':'gana aleatoria'}`);}
- $('comparison-message').textContent=winners.join(' · ')+'. Cada método usa el mismo presupuesto, escenario, pesos y referencias.';
+ $('comparison-message').textContent=view.report.runs.some(r=>r.parameters.algorithm_variant==='nsga2') ? 'NSGA-II muestra compromisos entre objetivos; no existe un ganador universal. Ambos métodos usan el mismo presupuesto y escenario.' : winners.join(' · ')+'. Cada método usa el mismo presupuesto, escenario, pesos y referencias.';
 }
 const diagnosticGroups={
   hot:['Temperatura superior al límite','Revisa la temperatura inicial, los límites y el refrigerante disponible.'],
@@ -346,12 +361,22 @@ function renderNoSolutions(report){
 }
 function selectRun(){
  run=runs[Number($('run-selector').value)];selection='0';
- $('run-summary').textContent=run.finalists.length?(run.finalists.length===1?'1 diseño finalista.':`${run.finalists.length} diseños finalistas · mejor puntuación primero.`):'';
+ $('run-summary').textContent=run.finalists.length?(run.finalists.length===1?'1 diseño finalista.':`${run.finalists.length} diseños finalistas · ${run.parameters.algorithm_variant==='nsga2'?'alternativas no dominadas':'mejor puntuación primero'}.`):'';
  $('search-diagnostics').textContent=`${run.evaluations_performed} evaluaciones · ${run.valid_evaluations} válidas · ${run.distinct_valid_designs} diseños válidos distintos. ${run.message}${view.elapsed_seconds!=null?' Duración: '+num(view.elapsed_seconds,2)+' s.':''}`;
  const f=run.fitness_settings;
  $('fitness-description').textContent=`Aptitud = ${f.completeness_weight} × completitud/100 − ${f.cost_weight} × costo/${f.cost_reference_mxn} MXN − ${f.mass_weight} × masa/${f.mass_reference_kg} kg. Modelo académico; mayor aptitud es mejor.`;
- $('finalists').innerHTML=table(['Diseño','Puntuación','Costo (MXN)','Masa al salir (kg)','Cumplimiento según prioridad','Pedidos que cumplen / total'],run.finalists.map((f,i)=>{const e=f.evaluation;return [
-   `<button type="button" data-finalist="${i}">${i===0?'Recomendado':`Finalista ${f.rank}`}</button>`,num(f.fitness,4),num(e.accounting.cost_mxn),num(e.loaded_mass_kg,2),num(e.thermal_weighted_completeness_pct)+' %',`${e.completed_count} de ${e.requested_count}`];}));
+ const p=run.parameters, genes=run.search_space?.real_gene_names||[];
+ const variant=p.algorithm_variant==='enhanced'
+  ? `variante mejorada (SBX η=${p.sbx_eta}, torneo sin reemplazo, mutación reflexiva adaptativa hasta ${p.min_mutation_scale}, diversidad ${p.diversity_min_distance}, estancamiento ${p.stagnation_generations} gen.)`
+  : p.algorithm_variant==='nsga2'
+  ? 'variante multiobjetivo NSGA-II (frente de Pareto 3D completitud-costo-masa, orden no dominado y distancia de agolpamiento)'
+  : 'variante clásica (Fase 3)';
+ const searchDescription=run.method==='genetic'
+  ? `Algoritmo genético (${variant}): población ${p.population_size}, presupuesto ${p.budget}, torneo ${p.tournament_size}, cruce ${num(100*p.crossover_probability,0)} %, mutación ${num(100*p.mutation_probability,0)} %, escala ${p.mutation_scale}, élites ${p.elite_count}. Flujo: población inicial → evaluación y restricciones → selección por torneo → cruce → mutación → elitismo → archivo de finalistas. ${p.budget<=p.population_size?'El presupuesto no supera la población inicial: no se evalúan descendientes y no puede observarse evolución por cruce y mutación.':`Historial registrado: ${run.history.length} generaciones; consulta la gráfica inferior.`}`
+  : `Búsqueda aleatoria: presupuesto ${p.budget} evaluaciones. Genera y evalúa candidatos aleatorios sin selección por torneo, cruce, mutación ni elitismo. Historial registrado: ${run.history.length} lotes.`;
+ $('algorithm-details').textContent=`Entradas fijas: pedidos, ruta, vehículo, catálogo y perfil climático. Representación de cada candidato: ${genes.length} valores reales (9 físicos + ${Math.max(0,genes.length-9)} claves de pedido) y 3 identificadores de material. ${searchDescription}`;
+ $('finalists').innerHTML=table(['Diseño','Puntuación','Costo (MXN)','Masa al salir / límite (kg)','Largo × ancho × alto (cm)','Compartimentos con pedidos','Cumplimiento según prioridad','Pedidos que cumplen / total'],run.finalists.map((f,i)=>{const e=f.evaluation;const c=e.candidate;const occupied=[...new Set(e.loaded.map(item=>item.compartment))].sort().map(n=>`C${n}`).join(' y ')||'Ninguno';return [
+   `<button type="button" data-finalist="${i}">${i===0&&run.parameters.algorithm_variant!=='nsga2'?'Mejor encontrado':`Finalista ${f.rank}`}</button>`,num(f.fitness,4),num(e.accounting.cost_mxn),`${num(e.loaded_mass_kg,2)} / ${num(view.scenario?.vehicle?.max_loaded_mass_kg,2)}`,`${num(c.exterior.length,1)} × ${num(c.exterior.width,1)} × ${num(c.exterior.height,1)}`,occupied,num(e.thermal_weighted_completeness_pct)+' %',`${e.completed_count} de ${e.requested_count}`];}));
  document.querySelectorAll('[data-finalist]').forEach(button=>button.addEventListener('click',()=>{$('design-selector').value=button.dataset.finalist;selectDesign();}));
  renderNoSolutions(run);
  const entries=run.finalists.map((f,i)=>[i,`Finalista ${f.rank} · válido`]);if(view.reference)entries.push(['reference','Diseño inicial · '+(view.reference.design_valid?'válido':'inválido')]);
@@ -509,6 +534,9 @@ async function init(){try{
  $('show-base-climate').addEventListener('click',()=>selectClimateResult('base'));
  $('show-repeat-climate').addEventListener('click',()=>selectClimateResult('repeat'));
  options=await api('/api/options');setOptions('scenario',options.scenarios.map(s=>[s.id,s.label]),'demo');scenarioChanged();
+ setOptions('algorithm-variant',(options.algorithm_variants||[{id:'classic',label:'Clásico · Fase 3'},{id:'enhanced',label:'Mejorado · SBX y diversidad'},{id:'nsga2',label:'Multiobjetivo NSGA-II · Pareto'}]).map(v=>[v.id,v.label]),'classic');
+ setOptions('packing-policy',(options.packing_policies||[{id:'preference_genes',label:'Evolución de claves continuas'},{id:'bilevel',label:'Bi-nivel voraz'}]).map(v=>[v.id,v.label]),'preference_genes');
+ setOptions('capacity-model',(options.capacity_models||[{id:'fixed',label:'Fija · 8,000 J/K'},{id:'dynamic',label:'Dinámica'}]).map(v=>[v.id,v.label]),'fixed');
  for(const saved of options.saved){const b=document.createElement('button');b.type='button';b.textContent=saved.label;b.addEventListener('click',()=>openSaved(saved.id));$('saved-buttons').append(b);}
  $('scenario').addEventListener('change',scenarioChanged);$('climate').addEventListener('change',inputContext);
  $('run-form').addEventListener('submit',e=>{e.preventDefault();execute('genetic');});$('compare-button').addEventListener('click',()=>execute('compare'));

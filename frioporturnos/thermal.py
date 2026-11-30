@@ -20,6 +20,7 @@ class ThermalSettings:
     package_specific_heat_j_kg_k: float = 2000
     package_h_w_m2_k: float = 3
     opening_h_w_m2_k: float = 8
+    capacity_model: str = "fixed"
 
     def validate(self):
         if len(self.initial_compartment_c) != 2:
@@ -33,6 +34,8 @@ class ThermalSettings:
             positive([getattr(self, key)], key)
         if not 1 <= self.max_step_seconds <= 60:
             raise InputError("El paso máximo debe estar entre 1 y 60 segundos")
+        if self.capacity_model not in ("fixed", "dynamic"):
+            raise InputError("capacity_model debe ser 'fixed' o 'dynamic'")
 
 
 def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
@@ -79,7 +82,22 @@ def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
     violations = {}
     events = []
     delivered = set()
-    node_capacity = settings.compartment_capacity_j_k
+    if getattr(settings, "capacity_model", "fixed") == "dynamic":
+        node_capacities = []
+        for i in range(2):
+            interior_i = result["interiors_cm"][i]
+            l_m = interior_i["length"] / 100.0
+            w_m = interior_i["width"] / 100.0
+            h_m = interior_i["height"] / 100.0
+            v_m3 = l_m * w_m * h_m
+            c_air = 1.25 * 1005.0 * v_m3
+            area_m2 = 2.0 * (l_m * w_m + l_m * h_m + w_m * h_m)
+            rho_body = value_of(materials[0], "density")
+            t_eff_m = min(0.015, (prepared.body_mm / 1000.0) / 3.0)
+            c_wall = area_m2 * t_eff_m * rho_body * 1400.0
+            node_capacities.append(max(100.0, c_air + c_wall))
+    else:
+        node_capacities = [settings.compartment_capacity_j_k, settings.compartment_capacity_j_k]
     trace_points = 0
 
     def reserve_trace(count):
@@ -107,8 +125,8 @@ def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
                                "time_method": "linear_step_crossing" if crossing != time else "sample_or_event"}
 
     def cool(i, time):
-        extraction = min(remaining[i], max(0, (temps[i] - setpoint) * node_capacity))
-        temps[i] -= extraction / node_capacity
+        extraction = min(remaining[i], max(0, (temps[i] - setpoint) * node_capacities[i]))
+        temps[i] -= extraction / node_capacities[i]
         remaining[i] = max(0, remaining[i] - extraction)
         if remaining[i] == 0 and exhausted_at[i] is None and initial_energy[i] > 0:
             exhausted_at[i] = time.isoformat()
@@ -132,7 +150,7 @@ def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
                     continue
                 ambient = climate.temperature_at(time)
                 # Apertura como pulso en la hora prevista: no altera el reloj de la ruta.
-                factor = 1 - exp(-settings.opening_h_w_m2_k * door_area * stop.opening_seconds / node_capacity)
+                factor = 1 - exp(-settings.opening_h_w_m2_k * door_area * stop.opening_seconds / node_capacities[i])
                 temps[i] += factor * (ambient - temps[i])
                 for key in sorted(active):
                     if compartments[key] == i:
@@ -166,7 +184,7 @@ def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
         step = min(settings.max_step_seconds, (next_event - time).total_seconds())
         for i in range(2):
             total_g = conductances[i] + divider_g + sum(package_g[k] for k in sorted(active) if compartments[k] == i)
-            step = min(step, 0.2 * node_capacity / total_g)
+            step = min(step, 0.2 * node_capacities[i] / total_g)
         for key in active:
             step = min(step, 0.2 * capacities[key] / package_g[key])
         if step < 0.000001:
@@ -185,7 +203,7 @@ def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
             package_temps[key] += heat / capacities[key]
             energy[i] -= heat
         for i in range(2):
-            temps[i] += energy[i] / node_capacity
+            temps[i] += energy[i] / node_capacities[i]
             cool(i, end)
         for key in sorted(active):
             record_package(key, end, "step", previous[key], time)
@@ -207,7 +225,10 @@ def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
                 "min_observed_c": min(row["temperature_c"] for row in series[p.id]),
                 "max_observed_c": max(row["temperature_c"] for row in series[p.id])})
     successful = delivered - violations.keys()
-    result.update({
+    thermal_settings_dict = asdict(settings)
+    if getattr(settings, "capacity_model", "fixed") == "fixed":
+        thermal_settings_dict.pop("capacity_model", None)
+    updates = {
         "status": "evaluacion_termica_completa", "thermal_checked": True,
         "thermal_valid": not violations, "design_valid": bool(compartments) and not violations,
         "completed_count": len(successful),
@@ -219,12 +240,15 @@ def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
                             "locality": round_.locality,
                             "stops": [{"id": s.id, "arrival": s.arrival.isoformat(),
                                        "opening_seconds": s.opening_seconds} for s in round_.stops]},
-        "thermal_settings": asdict(settings), "package_results": outcomes,
+        "thermal_settings": thermal_settings_dict, "package_results": outcomes,
         "temperature_series": series, "compartment_series": compartment_series,
         "events": events,
         "coolant_energy": [{"compartment": i + 1, "initial_j": initial_energy[i],
                             "remaining_j": remaining[i], "consumed_j": initial_energy[i] - remaining[i],
                             "exhausted_at": exhausted_at[i]} for i in range(2)],
         "conductances_w_k": {"exterior": conductances, "divider": divider_g},
-    })
+    }
+    if getattr(settings, "capacity_model", "fixed") == "dynamic":
+        updates["compartment_capacities_j_k"] = [round(c, 2) for c in node_capacities]
+    result.update(updates)
     return result

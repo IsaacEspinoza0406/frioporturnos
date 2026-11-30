@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "frioporturnos"
+version = "0.4.0"
+description = "Academic cold-chain container design optimizer using genetic algorithms and thermal simulation."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.setuptools.packages.find]
+include = ["frioporturnos*"]
