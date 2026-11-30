@@ -24,7 +24,9 @@ Se ejecutaron los 14 casos existentes con sus configuraciones y perfiles locales
 - Caso dos paradas: una corrida anterior de 300 evaluaciones mostró tres finalistas; el tercero ocupó ambos compartimentos. La tabla corrigió las dimensiones e indica los compartimentos ocupados.
 - La comparación AG/aleatoria mostró 300 evaluaciones por método y la explicación correspondiente a cada uno.
 - Entrada inválida: se cargó y se intentó ejecutar; la interfaz indicó que la corrida no se inició porque el fin era anterior a la salida.
-- Pendiente: recorrer visualmente todos los pares, proteger y restaurar una captura modificada, comprobar repetición climática, descarga JSON y contraste independiente del informe.
+- Caso de 80 pedidos: en Aguascalientes, el primer finalista mostró 20 cumplidos, 60 pendientes y 109.05/110 kg; se visualizaron los motivos por masa. Al repetir con Hermosillo, conservando la fecha local, el primer finalista mostró 20 cumplidos y 107.97/110 kg. Esto es evidencia de una ejecución, no una conclusión general sobre los climas.
+- La confirmación para reemplazar el borrador de prueba apareció al cargar la ronda de 80.
+- Pendiente: recorrer visualmente todos los pares, proteger y restaurar una captura modificada, comprobar descarga JSON y contraste independiente del informe.
 
 ## Arranque local para el ensayo
 
