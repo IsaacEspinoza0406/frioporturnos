@@ -22,8 +22,8 @@ from .search_space import (
 )
 from .thermal import ThermalSettings, evaluate_complete
 
-ALGORITHM_VARIANTS = ("classic", "enhanced")
-AlgorithmVariant = Literal["classic", "enhanced"]
+ALGORITHM_VARIANTS = ("classic", "enhanced", "nsga2")
+AlgorithmVariant = Literal["classic", "enhanced", "nsga2"]
 PACKING_POLICIES = ("preference_genes", "bilevel")
 PackingPolicy = Literal["preference_genes", "bilevel"]
 MAX_ARCHIVE_NICHES = 12
@@ -168,6 +168,7 @@ class Trial:
     constraints: list
     identity: str | None
     violation_penalty: float | None = None
+    objectives: tuple[float, float, float] | None = None
 
     def rank(self):
         return (self.fitness is not None, self.fitness if self.fitness is not None else 0)
@@ -181,58 +182,253 @@ class Trial:
         return (False, 0.0)
 
 
-class FinalistArchive:
-    """Retain up to three distinct valid finalists, optionally enforcing phenotypic diversity."""
+def pareto_dominates(trial_a: Trial, trial_b: Trial) -> bool:
+    """Evaluate Deb's constrained Pareto dominance across (completeness, cost, mass).
 
-    def __init__(self, space: SearchSpace | None = None, min_distance: float = 0.0, limit: int = 3):
+    Feasibility dominates infeasibility. Lower violation dominates higher violation.
+    Among feasible solutions:
+      f1 = thermal_weighted_completeness_pct (maximize)
+      f2 = cost_mxn (minimize)
+      f3 = loaded_mass_kg (minimize)
+    """
+    a_valid = trial_a.fitness is not None
+    b_valid = trial_b.fitness is not None
+
+    if a_valid and not b_valid:
+        return True
+    if not a_valid and b_valid:
+        return False
+    if not a_valid and not b_valid:
+        pen_a = trial_a.violation_penalty
+        pen_b = trial_b.violation_penalty
+        if pen_a is not None and pen_b is not None:
+            return float(pen_a) < float(pen_b) - 1e-12
+        return pen_a is not None and pen_b is None
+
+    # Both are valid designs
+    obj_a = trial_a.objectives
+    obj_b = trial_b.objectives
+    if obj_a is None or obj_b is None:
+        return float(trial_a.fitness) > float(trial_b.fitness) + 1e-12  # type: ignore[arg-type]
+
+    no_worse = (
+        obj_a[0] >= obj_b[0] - 1e-9
+        and obj_a[1] <= obj_b[1] + 1e-9
+        and obj_a[2] <= obj_b[2] + 1e-9
+    )
+    strictly_better = (
+        obj_a[0] > obj_b[0] + 1e-9
+        or obj_a[1] < obj_b[1] - 1e-9
+        or obj_a[2] < obj_b[2] - 1e-9
+    )
+    return no_worse and strictly_better
+
+
+def fast_non_dominated_sort(population: Sequence[Trial]) -> list[list[int]]:
+    """Partition population indices into Pareto fronts [F_0, F_1, ...] via Deb's fast sort."""
+    n = len(population)
+    if n == 0:
+        return []
+
+    dominated_by: list[list[int]] = [[] for _ in range(n)]
+    domination_count: list[int] = [0] * n
+    fronts: list[list[int]] = [[]]
+
+    for p in range(n):
+        trial_p = population[p]
+        for q in range(p + 1, n):
+            trial_q = population[q]
+            if pareto_dominates(trial_p, trial_q):
+                dominated_by[p].append(q)
+                domination_count[q] += 1
+            elif pareto_dominates(trial_q, trial_p):
+                dominated_by[q].append(p)
+                domination_count[p] += 1
+
+        if domination_count[p] == 0:
+            fronts[0].append(p)
+
+    i = 0
+    while i < len(fronts) and fronts[i]:
+        next_front: list[int] = []
+        for p in fronts[i]:
+            for q in dominated_by[p]:
+                domination_count[q] -= 1
+                if domination_count[q] == 0:
+                    next_front.append(q)
+        i += 1
+        if next_front:
+            fronts.append(next_front)
+        else:
+            break
+
+    return fronts
+
+
+def compute_crowding_distances(
+    population: Sequence[Trial],
+    front_indices: Sequence[int],
+) -> dict[int, float]:
+    """Compute Deb's crowding distance for individuals within a Pareto front."""
+    m = len(front_indices)
+    if m == 0:
+        return {}
+    if m <= 2:
+        return {idx: float("inf") for idx in front_indices}
+
+    distances: dict[int, float] = {idx: 0.0 for idx in front_indices}
+
+    sample = population[front_indices[0]]
+    if sample.objectives is not None:
+        for obj_idx in range(3):
+            sorted_front = sorted(
+                front_indices,
+                key=lambda idx: population[idx].objectives[obj_idx],  # type: ignore[index]
+            )
+            distances[sorted_front[0]] = float("inf")
+            distances[sorted_front[-1]] = float("inf")
+
+            val_min = population[sorted_front[0]].objectives[obj_idx]  # type: ignore[index]
+            val_max = population[sorted_front[-1]].objectives[obj_idx]  # type: ignore[index]
+            obj_range = val_max - val_min
+
+            if obj_range > 1e-12:
+                for k in range(1, m - 1):
+                    prev_val = population[sorted_front[k - 1]].objectives[obj_idx]  # type: ignore[index]
+                    next_val = population[sorted_front[k + 1]].objectives[obj_idx]  # type: ignore[index]
+                    dist_contrib = abs(next_val - prev_val) / obj_range
+                    if distances[sorted_front[k]] != float("inf"):
+                        distances[sorted_front[k]] += dist_contrib
+    else:
+        sorted_front = sorted(
+            front_indices,
+            key=lambda idx: (
+                population[idx].violation_penalty
+                if population[idx].violation_penalty is not None
+                else 1e9
+            ),
+        )
+        distances[sorted_front[0]] = float("inf")
+        distances[sorted_front[-1]] = float("inf")
+        pen_min = population[sorted_front[0]].violation_penalty or 0.0
+        pen_max = population[sorted_front[-1]].violation_penalty or 0.0
+        pen_range = pen_max - pen_min
+        if pen_range > 1e-12:
+            for k in range(1, m - 1):
+                prev_p = population[sorted_front[k - 1]].violation_penalty or 0.0
+                next_p = population[sorted_front[k + 1]].violation_penalty or 0.0
+                if distances[sorted_front[k]] != float("inf"):
+                    distances[sorted_front[k]] += abs(next_p - prev_p) / pen_range
+
+    return distances
+
+
+class FinalistArchive:
+    """Retain up to three distinct valid finalists, optionally enforcing phenotypic diversity or Pareto dominance."""
+
+    def __init__(
+        self,
+        space: SearchSpace | None = None,
+        min_distance: float = 0.0,
+        limit: int = 3,
+        use_pareto: bool = False,
+    ):
         self.items: list[Trial] = []
         self._space = space
         self._min_distance = float(min_distance)
         self._limit = limit
+        self._use_pareto = use_pareto
         self._seen_ids: set[str] = set()
         self._raw_top: list[Trial] = []
         self._niches: list[Trial] = []
+        self._pareto_candidates: list[Trial] = []
 
     def offer(self, trial: Trial) -> None:
         if trial.fitness is None or trial.identity is None or trial.identity in self._seen_ids:
             return
         self._seen_ids.add(trial.identity)
-        if self._space is None or self._min_distance <= 0.0:
-            self.items.append(trial)
-            self.items.sort(key=lambda t: (-t.fitness, t.evaluation))
-            self.items = self.items[:self._limit]
+
+        if not self._use_pareto:
+            if self._space is None or self._min_distance <= 0.0:
+                self.items.append(trial)
+                self.items.sort(key=lambda t: (-t.fitness, t.evaluation))
+                self.items = self.items[:self._limit]
+                return
+
+            self._raw_top.append(trial)
+            self._raw_top.sort(key=lambda t: (-t.fitness, t.evaluation))
+            self._raw_top = self._raw_top[:self._limit]
+
+            trial_key = (-trial.fitness, trial.evaluation)
+            dominated_by_neighbor = any(
+                (-leader.fitness, leader.evaluation) < trial_key
+                and configuration_distance(trial.genome, leader.genome, self._space) < self._min_distance
+                for leader in self._niches
+            )
+            if not dominated_by_neighbor:
+                self._niches = [
+                    leader
+                    for leader in self._niches
+                    if (-leader.fitness, leader.evaluation) < trial_key
+                    or configuration_distance(trial.genome, leader.genome, self._space) >= self._min_distance
+                ]
+                self._niches.append(trial)
+                self._niches.sort(key=lambda t: (-t.fitness, t.evaluation))
+                self._niches = self._niches[:MAX_ARCHIVE_NICHES]
+
+            selected = list(self._niches[:self._limit])
+            chosen_ids = {t.identity for t in selected}
+            for fallback in self._raw_top:
+                if len(selected) >= self._limit:
+                    break
+                if fallback.identity not in chosen_ids:
+                    selected.append(fallback)
+                    chosen_ids.add(fallback.identity)
+            self.items = selected
             return
 
-        self._raw_top.append(trial)
-        self._raw_top.sort(key=lambda t: (-t.fitness, t.evaluation))
-        self._raw_top = self._raw_top[:self._limit]
+        # Pareto-based archive for NSGA-II
+        self._pareto_candidates.append(trial)
+        fronts = fast_non_dominated_sort(self._pareto_candidates)
+        candidate_ranks = {idx: r for r, front in enumerate(fronts) for idx in front}
+        crowd_dist: dict[int, float] = {}
+        for front in fronts:
+            crowd_dist.update(compute_crowding_distances(self._pareto_candidates, front))
 
-        trial_key = (-trial.fitness, trial.evaluation)
-        dominated_by_neighbor = any(
-            (-leader.fitness, leader.evaluation) < trial_key
-            and configuration_distance(trial.genome, leader.genome, self._space) < self._min_distance
-            for leader in self._niches
+        ordered_indices = sorted(
+            range(len(self._pareto_candidates)),
+            key=lambda idx: (
+                candidate_ranks[idx],
+                -crowd_dist.get(idx, 0.0),
+                -float(self._pareto_candidates[idx].fitness or 0.0),
+                self._pareto_candidates[idx].evaluation,
+            ),
         )
-        if not dominated_by_neighbor:
-            self._niches = [
-                leader
-                for leader in self._niches
-                if (-leader.fitness, leader.evaluation) < trial_key
-                or configuration_distance(trial.genome, leader.genome, self._space) >= self._min_distance
-            ]
-            self._niches.append(trial)
-            self._niches.sort(key=lambda t: (-t.fitness, t.evaluation))
-            self._niches = self._niches[:MAX_ARCHIVE_NICHES]
+        ordered_trials = [self._pareto_candidates[i] for i in ordered_indices]
 
-        selected = list(self._niches[:self._limit])
-        chosen_ids = {t.identity for t in selected}
-        for fallback in self._raw_top:
-            if len(selected) >= self._limit:
-                break
-            if fallback.identity not in chosen_ids:
-                selected.append(fallback)
-                chosen_ids.add(fallback.identity)
-        self.items = selected
+        if self._space is not None and self._min_distance > 0.0:
+            selected_trials: list[Trial] = []
+            for cand in ordered_trials:
+                if len(selected_trials) >= self._limit:
+                    break
+                if all(
+                    configuration_distance(cand.genome, s.genome, self._space) >= self._min_distance
+                    for s in selected_trials
+                ):
+                    selected_trials.append(cand)
+            if len(selected_trials) < self._limit:
+                chosen = {s.identity for s in selected_trials}
+                for fallback in ordered_trials:
+                    if len(selected_trials) >= self._limit:
+                        break
+                    if fallback.identity not in chosen:
+                        selected_trials.append(fallback)
+                        chosen.add(fallback.identity)
+            self.items = selected_trials
+        else:
+            self.items = ordered_trials[:self._limit]
+
+        self._pareto_candidates = ordered_trials[:MAX_ARCHIVE_NICHES * 2]
 
 
 def _compute_violation_penalty(context: SearchContext, result: dict[str, Any] | None, physical_error: bool) -> float:
@@ -285,8 +481,25 @@ def evaluate_genome(
         if compute_violation and score is None
         else None
     )
-    return Trial(genome, evaluation, score, result, constraints,
-                 design_identity(result) if score is not None else None, penalty)
+    objectives = (
+        (
+            float(result["thermal_weighted_completeness_pct"]),
+            float(result["accounting"]["cost_mxn"]),
+            float(result["loaded_mass_kg"]),
+        )
+        if result["design_valid"]
+        else None
+    )
+    return Trial(
+        genome,
+        evaluation,
+        score,
+        result,
+        constraints,
+        design_identity(result) if score is not None else None,
+        penalty,
+        objectives,
+    )
 
 
 def tournament(population, rng, size):
@@ -396,6 +609,84 @@ def _produce_enhanced_child(
     return child
 
 
+def _nsga2_tournament_index(
+    candidate_indices: Sequence[int],
+    population: Sequence[Trial],
+    ranks: dict[int, int],
+    crowding: dict[int, float],
+    rng: random.Random,
+    size: int,
+) -> int:
+    """Select one index via tournament without replacement using crowded comparison."""
+    sample_size = min(size, len(candidate_indices))
+    contenders = rng.sample(list(candidate_indices), sample_size)
+    return max(
+        contenders,
+        key=lambda idx: (
+            -ranks[idx],
+            crowding.get(idx, 0.0),
+            -population[idx].evaluation,
+        ),
+    )
+
+
+def _produce_nsga2_child(
+    population: Sequence[Trial],
+    ranks: dict[int, int],
+    crowding: dict[int, float],
+    space: SearchSpace,
+    rng: random.Random,
+    parameters: SearchParameters,
+    current_scale: float,
+    seen_genomes: set[str],
+) -> Genome:
+    """Select parents via crowded tournament, recombine with SBX, mutate, and prevent clones."""
+    all_indices = list(range(len(population)))
+    first_idx = _nsga2_tournament_index(
+        all_indices, population, ranks, crowding, rng, parameters.tournament_size
+    )
+    remaining = [idx for idx in all_indices if idx != first_idx]
+    second_idx = (
+        _nsga2_tournament_index(
+            remaining, population, ranks, crowding, rng, parameters.tournament_size
+        )
+        if remaining
+        else first_idx
+    )
+    first = population[first_idx].genome
+    second = population[second_idx].genome
+    child = (
+        sbx_crossover(
+            first, second, space, rng, eta=parameters.sbx_eta, packing_policy=parameters.packing_policy
+        )
+        if rng.random() < parameters.crossover_probability
+        else first
+    )
+    child = mutate_enhanced(
+        child,
+        space,
+        rng,
+        parameters.mutation_probability,
+        current_scale,
+        packing_policy=parameters.packing_policy,
+    )
+    if parameters.mutation_probability > 0.0:
+        retry_prob = max(parameters.mutation_probability, 0.35)
+        retry_scale = max(current_scale, 0.08)
+        for _ in range(MAX_DUPLICATE_RETRIES):
+            if digest(asdict(child)) not in seen_genomes:
+                break
+            child = mutate_enhanced(
+                child,
+                space,
+                rng,
+                retry_prob,
+                retry_scale,
+                packing_policy=parameters.packing_policy,
+            )
+    return child
+
+
 def mean_fitness(scores):
     if not scores:
         return None
@@ -417,10 +708,12 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
     if method not in ("genetic", "random"):
         raise InputError("Método de búsqueda desconocido")
     enhanced = parameters.algorithm_variant == "enhanced"
+    nsga2 = parameters.algorithm_variant == "nsga2"
     rng = random.Random(parameters.seed)
     archive = FinalistArchive(
-        space=context.space if enhanced else None,
-        min_distance=parameters.diversity_min_distance if enhanced else 0.0,
+        space=context.space if (enhanced or nsga2) else None,
+        min_distance=parameters.diversity_min_distance if (enhanced or nsga2) else 0.0,
+        use_pareto=nsga2,
     )
     log, history = [], []
     seen_genomes, seen_valid = set(), set()
@@ -435,7 +728,7 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
         duplicate = key in seen_genomes
         duplicates += int(duplicate)
         seen_genomes.add(key)
-        trial = evaluate_genome(context, genome, len(log) + 1, compute_violation=enhanced)
+        trial = evaluate_genome(context, genome, len(log) + 1, compute_violation=(enhanced or nsga2))
         if trial.fitness is not None:
             valid_count += 1
             seen_valid.add(trial.identity)
@@ -460,13 +753,21 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
     generation = 0
     best_global_fitness: float | None = None
     stagnation_counter = 0
+    nsga2_ranks: dict[int, int] = {}
+    nsga2_crowding: dict[int, float] = {}
 
     while len(log) < parameters.budget:
         before = len(log)
         if method == "random" or not population:
             population = [evaluate_one(context.space.sample(rng, packing_policy=parameters.packing_policy)) for _ in
                           range(min(parameters.population_size, parameters.budget - len(log)))]
-        elif not enhanced:
+            if nsga2 and method == "genetic" and population:
+                fronts = fast_non_dominated_sort(population)
+                nsga2_ranks = {idx: r for r, front in enumerate(fronts) for idx in front}
+                nsga2_crowding = {}
+                for front in fronts:
+                    nsga2_crowding.update(compute_crowding_distances(population, front))
+        elif not (enhanced or nsga2):
             elites = sorted(population, key=lambda t: t.rank(), reverse=True)[:parameters.elite_count]
             next_population = list(elites)
             count = min(parameters.population_size - len(elites), parameters.budget - len(log))
@@ -478,7 +779,7 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
                 child = mutate(child, context.space, rng, parameters.mutation_probability, parameters.mutation_scale)
                 next_population.append(evaluate_one(child))
             population = next_population
-        else:
+        elif enhanced:
             elites = sorted(population, key=lambda t: t.selection_rank(), reverse=True)[:parameters.elite_count]
             next_population = list(elites)
             count = min(parameters.population_size - len(elites), parameters.budget - len(log))
@@ -503,10 +804,64 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
             for _ in range(immigrant_slots):
                 next_population.append(evaluate_one(context.space.sample(rng, packing_policy=parameters.packing_policy)))
             population = next_population
+        else:
+            # NSGA-II generational environmental selection (μ + λ)
+            count = min(parameters.population_size, parameters.budget - len(log))
+            progress_ratio = len(log) / parameters.budget
+            effective_min = min(parameters.mutation_scale, parameters.min_mutation_scale)
+            current_scale = effective_min + (parameters.mutation_scale - effective_min) * (1.0 - progress_ratio)
+
+            offspring: list[Trial] = []
+            for _ in range(count):
+                child = _produce_nsga2_child(
+                    population,
+                    nsga2_ranks,
+                    nsga2_crowding,
+                    context.space,
+                    rng,
+                    parameters,
+                    current_scale,
+                    seen_genomes,
+                )
+                offspring.append(evaluate_one(child))
+
+            combined = list(population) + offspring
+            combined_fronts = fast_non_dominated_sort(combined)
+            combined_crowding: dict[int, float] = {}
+            for front in combined_fronts:
+                combined_crowding.update(compute_crowding_distances(combined, front))
+
+            next_population = []
+            target_size = min(parameters.population_size, len(combined))
+            for front in combined_fronts:
+                if len(next_population) + len(front) <= target_size:
+                    for idx in front:
+                        next_population.append(combined[idx])
+                else:
+                    sorted_front = sorted(
+                        front,
+                        key=lambda idx: (
+                            combined_crowding.get(idx, 0.0),
+                            -float(combined[idx].fitness or 0.0),
+                            -combined[idx].evaluation,
+                        ),
+                        reverse=True,
+                    )
+                    needed = target_size - len(next_population)
+                    for idx in sorted_front[:needed]:
+                        next_population.append(combined[idx])
+                    break
+
+            population = next_population
+            fronts = fast_non_dominated_sort(population)
+            nsga2_ranks = {idx: r for r, front in enumerate(fronts) for idx in front}
+            nsga2_crowding = {}
+            for front in fronts:
+                nsga2_crowding.update(compute_crowding_distances(population, front))
 
         scores = [t.fitness for t in population if t.fitness is not None]
         current_best_so_far = archive.items[0].fitness if archive.items else None
-        if enhanced:
+        if enhanced or nsga2:
             if current_best_so_far is not None and (
                 best_global_fitness is None or current_best_so_far > best_global_fitness + 1e-12
             ):

@@ -75,6 +75,7 @@ def available_options():
             "algorithm_variants": [
                 {"id": "classic", "label": "Clásico · Fase 3 (BLX-0 y torneo con reemplazo)"},
                 {"id": "enhanced", "label": "Mejorado · SBX, diversidad y ranking de factibilidad"},
+                {"id": "nsga2", "label": "Multiobjetivo NSGA-II · Frente de Pareto y agolpamiento"},
             ],
             "packing_policies": [
                 {"id": "preference_genes", "label": "Evolución de claves continuas (estándar)"},

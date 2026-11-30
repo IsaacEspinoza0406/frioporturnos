@@ -26,8 +26,9 @@ def verify_report(report, context):
             calls += 1
             # Normalizar tuplas/listas a la representación JSON guardada.
             result = json.loads(json.dumps(actual.result, ensure_ascii=False))
+            expected_result = json.loads(json.dumps(finalist["evaluation"], ensure_ascii=False))
             if (actual.fitness is None or actual.identity != finalist["design_id"] or
-                    actual.fitness != finalist["fitness"] or result != finalist["evaluation"]):
+                    actual.fitness != finalist["fitness"] or result != expected_result):
                 raise InputError(f"Finalista #{finalist['rank']} no reproduce el resultado exportado")
         checked.append({"method": run["method"], "seed": run["parameters"]["seed"],
                         "search_evaluations": run["evaluations_performed"],
@@ -63,26 +64,45 @@ def _verify_recorded_search(report, request, *, context=None):
         if run["valid_evaluations"] != len(valid) or run["invalid_evaluations"] != budget - len(valid):
             raise InputError("Conteos de evaluaciones válidas e inválidas inconsistentes")
         variant = params.get("algorithm_variant", "classic")
-        if variant == "enhanced" and context is None:
-            raise InputError("Se requiere contexto de búsqueda para verificar la variante mejorada")
+        if variant in ("enhanced", "nsga2") and context is None:
+            raise InputError(f"Se requiere contexto de búsqueda para verificar la variante {variant}")
         archive = FinalistArchive(
-            space=context.space if variant == "enhanced" else None,
-            min_distance=params.get("diversity_min_distance", 0.08) if variant == "enhanced" else 0.0,
+            space=context.space if variant in ("enhanced", "nsga2") else None,
+            min_distance=params.get("diversity_min_distance", 0.08) if variant in ("enhanced", "nsga2") else 0.0,
+            use_pareto=(variant == "nsga2"),
         )
         distinct_ids = set()
         for row in valid:
             distinct_ids.add(row["design_id"])
             raw_genome = row["genome"]
             genome = Genome(tuple(raw_genome["reals"]), tuple(raw_genome["materials"]))
+            objectives = (
+                (
+                    float(row["thermal_completeness_pct"]),
+                    float(row["cost_mxn"]),
+                    float(row["loaded_mass_kg"]),
+                )
+                if row.get("thermal_completeness_pct") is not None
+                else None
+            )
             archive.offer(
-                Trial(genome, row["evaluation"], row["fitness"], None, row["constraints"], row["design_id"])
+                Trial(
+                    genome,
+                    row["evaluation"],
+                    row["fitness"],
+                    None,
+                    row["constraints"],
+                    row["design_id"],
+                    objectives=objectives,
+                )
             )
         expected = archive.items
         finalists = run["finalists"]
         if (len(finalists) != len(expected) or
                 run["distinct_valid_designs"] != len(distinct_ids) or
                 run["missing_finalists"] != 3 - len(expected) or
-                any((f["rank"], f["design_id"], f["found_at_evaluation"], f["fitness"], f["genome"]) !=
+                any((f["rank"], f["design_id"], f["found_at_evaluation"], f["fitness"],
+                     {"reals": list(f["genome"]["reals"]), "materials": list(f["genome"]["materials"])}) !=
                     (rank, row.identity, row.evaluation, row.fitness,
                      {"reals": list(row.genome.reals), "materials": list(row.genome.materials)})
                     for rank, (f, row) in enumerate(zip(finalists, expected), 1))):

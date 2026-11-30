@@ -367,6 +367,8 @@ function selectRun(){
  const p=run.parameters, genes=run.search_space?.real_gene_names||[];
  const variant=p.algorithm_variant==='enhanced'
   ? `variante mejorada (SBX η=${p.sbx_eta}, torneo sin reemplazo, mutación reflexiva adaptativa hasta ${p.min_mutation_scale}, diversidad ${p.diversity_min_distance}, estancamiento ${p.stagnation_generations} gen.)`
+  : p.algorithm_variant==='nsga2'
+  ? 'variante multiobjetivo NSGA-II (frente de Pareto 3D completitud-costo-masa, orden no dominado y distancia de agolpamiento)'
   : 'variante clásica (Fase 3)';
  const searchDescription=run.method==='genetic'
   ? `Algoritmo genético (${variant}): población ${p.population_size}, presupuesto ${p.budget}, torneo ${p.tournament_size}, cruce ${num(100*p.crossover_probability,0)} %, mutación ${num(100*p.mutation_probability,0)} %, escala ${p.mutation_scale}, élites ${p.elite_count}. Flujo: población inicial → evaluación y restricciones → selección por torneo → cruce → mutación → elitismo → archivo de finalistas. ${p.budget<=p.population_size?'El presupuesto no supera la población inicial: no se evalúan descendientes y no puede observarse evolución por cruce y mutación.':`Historial registrado: ${run.history.length} generaciones; consulta la gráfica inferior.`}`
@@ -531,7 +533,7 @@ async function init(){try{
  $('show-base-climate').addEventListener('click',()=>selectClimateResult('base'));
  $('show-repeat-climate').addEventListener('click',()=>selectClimateResult('repeat'));
  options=await api('/api/options');setOptions('scenario',options.scenarios.map(s=>[s.id,s.label]),'demo');scenarioChanged();
- setOptions('algorithm-variant',(options.algorithm_variants||[{id:'classic',label:'Clásico · Fase 3'},{id:'enhanced',label:'Mejorado · SBX y diversidad'}]).map(v=>[v.id,v.label]),'classic');
+ setOptions('algorithm-variant',(options.algorithm_variants||[{id:'classic',label:'Clásico · Fase 3'},{id:'enhanced',label:'Mejorado · SBX y diversidad'},{id:'nsga2',label:'Multiobjetivo NSGA-II · Pareto'}]).map(v=>[v.id,v.label]),'classic');
  setOptions('packing-policy',(options.packing_policies||[{id:'preference_genes',label:'Evolución de claves continuas'},{id:'bilevel',label:'Bi-nivel voraz'}]).map(v=>[v.id,v.label]),'preference_genes');
  setOptions('capacity-model',(options.capacity_models||[{id:'fixed',label:'Fija · 8,000 J/K'},{id:'dynamic',label:'Dinámica'}]).map(v=>[v.id,v.label]),'fixed');
  for(const saved of options.saved){const b=document.createElement('button');b.type='button';b.textContent=saved.label;b.addEventListener('click',()=>openSaved(saved.id));$('saved-buttons').append(b);}

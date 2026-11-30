@@ -170,3 +170,35 @@ Para mitigar las patologías de muestreo del algoritmo genético clásico (conve
 - **Fija (`fixed`, predeterminada):** $C_{\text{comp}} = 8\,000\text{ J/K}$ por compartimento. Conserva idénticas las huellas SHA-256 de auditoría histórica de Fase 3.
 - **Dinámica (`dynamic`):** $C_{\text{comp}, i}$ se calcula dinámicamente según el volumen interior y la masa superficial interna de las paredes, escalando la inercia térmica en función del tamaño del contenedor diseñado.
 - Activación en CLI: `--capacity-model dynamic`. En API JSON: `"capacity_model": "dynamic"`.
+
+## Variante multiobjetivo Pareto (`nsga2`)
+
+Para eliminar la dependencia de ponderaciones escalares arbitrarias ($w_1, w_2, w_3, C_{\text{ref}}, M_{\text{ref}}$) y encontrar el verdadero frente de soluciones no dominadas, el sistema incorpora el algoritmo multiobjetivo **NSGA-II** (*Non-dominated Sorting Genetic Algorithm II*, Deb et al., 2002).
+
+### 1. Vector de objetivos en competencia
+La optimización busca simultáneamente:
+1. $f_1(\mathbf{x}) = \text{completitud\_termica\_pct} \in [0, 100]\%$ (**Maximizar**)
+2. $f_2(\mathbf{x}) = \text{costo\_MXN} \in \mathbb{R}^+$ (**Minimizar**)
+3. $f_3(\mathbf{x}) = \text{masa\_kg} \in \mathbb{R}^+$ (**Minimizar**)
+
+### 2. Dominancia de Pareto restringida (*Feasibility-First*)
+Un candidato $A$ domina a $B$ ($A \prec B$) según las reglas rigurosas de Deb:
+1. Si $A$ es factible (válido térmicamente) y $B$ es inviable, $A \prec B$.
+2. Si ambos son inviables, $A \prec B$ si su penalización de violación de restricciones es estrictamente menor: $\text{violation}(A) < \text{violation}(B)$.
+3. Si ambos son factibles, $A \prec B$ si $A$ no es peor que $B$ en ningún objetivo ($f_1(A) \ge f_1(B)$, $f_2(A) \le f_2(B)$, $f_3(A) \le f_3(B)$) y es estrictamente mejor en al menos uno.
+
+### 3. Ordenamiento rápido no dominado y distancia de agolpamiento
+- **Partición en frentes de Pareto ($F_0, F_1, \dots$):** Algoritmo $O(M N^2)$ que descompone la población combinada $R_t = P_t \cup Q_t$ ($2N$ individuos) en capas jerárquicas de no dominancia.
+- **Distancia de agolpamiento (*Crowding Distance*):** En cada frente, las soluciones frontera extrema reciben distancia $\infty$, mientras que los puntos interiores reciben la distancia euclidiana normalizada entre sus vecinos adyacentes en el espacio tridimensional de objetivos.
+- **Operador de comparación agolpada ($\prec_n$):** En los torneos de selección, se prefiere menor rango de frente; a igual rango, mayor distancia de agolpamiento.
+
+### 4. Selección ambiental elitista generacional $(\mu + \lambda)$
+La población de la siguiente generación $P_{t+1}$ se llena frente por frente. El frente que supera la capacidad $N$ se trunca ordenando sus miembros por distancia de agolpamiento descendente, preservando tanto las soluciones extremas como las regiones con mayor dispersión y compromiso en el frente de Pareto.
+
+### 5. Archivo de finalistas multiobjetivo
+`FinalistArchive(use_pareto=True)` almacena las soluciones no dominadas globales de toda la búsqueda. Los hasta 3 finalistas exportados priorizan las alternativas del frente $F_0$ con máxima distancia de agolpamiento y diversidad fenotípica, brindando al ingeniero logístico un abanico claro de disyuntivas: máximo cumplimiento térmico, mínimo costo o menor masa transportada.
+
+### 6. Activación y verificación
+- CLI: `--variant nsga2` en [`frioporturnos/optimize.py`](../frioporturnos/optimize.py). Compatible con `--packing-policy bilevel` y `--capacity-model dynamic`.
+- API Web / Editor: `"algorithm_variant": "nsga2"` en la solicitud JSON.
+- Auditoría: Todos los informes generados con `nsga2` son auditables de forma independiente mediante [`frioporturnos/verify_search.py`](../frioporturnos/verify_search.py).

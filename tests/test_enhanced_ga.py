@@ -263,7 +263,7 @@ class EnhancedIntegrationTests(unittest.TestCase):
 
     def test_webapp_validate_request_and_options_support_variants(self):
         options = available_options()
-        self.assertEqual([v["id"] for v in options["algorithm_variants"]], ["classic", "enhanced"])
+        self.assertEqual([v["id"] for v in options["algorithm_variants"]], ["classic", "enhanced", "nsga2"])
         self.assertEqual(options["recommended_enhanced_budget"], 500)
         params = validate_request({
             "scenario": "demo", "climate": "historical", "seed": 7,

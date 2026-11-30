@@ -265,7 +265,7 @@ def build_custom_context(data, *, catalog=None):
     has_variant = "algorithm_variant" in data
     variant = data.get("algorithm_variant", "classic")
     if not isinstance(variant, str) or variant not in ALGORITHM_VARIANTS:
-        raise CustomInputError("algorithm_variant", "Elige una variante de algoritmo válida (classic o enhanced)")
+        raise CustomInputError("algorithm_variant", f"Elige una variante de algoritmo válida ({', '.join(ALGORITHM_VARIANTS)})")
     has_packing_policy = "packing_policy" in data
     packing_policy = data.get("packing_policy", "preference_genes")
     if not isinstance(packing_policy, str) or packing_policy not in ("preference_genes", "bilevel"):

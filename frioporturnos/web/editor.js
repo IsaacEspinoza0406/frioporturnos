@@ -649,7 +649,7 @@ const roundEditor = (() => {
     choices($id('round-climate'),climates.map(profile=>[profile.id,`${profile.locality||profile.label}${profile.downloaded?'':' · sin perfil local'}`]),climates.find(profile=>profile.downloaded)?.id||climates[0].id);
     if(!value('round-climate')) $id('round-climate').selectedIndex=0;
     choices($id('round-refrigerant'),Object.entries(catalog.refrigerants).map(([id,item])=>[id,item.label]));
-    const variants=(config.algorithm_variants||[['classic','Clásico · Fase 3'],['enhanced','Mejorado · SBX y diversidad']]).map(v=>Array.isArray(v)?v:[v.id,v.label]);
+    const variants=(config.algorithm_variants||[['classic','Clásico · Fase 3'],['enhanced','Mejorado · SBX y diversidad'],['nsga2','Multiobjetivo NSGA-II · Pareto']]).map(v=>Array.isArray(v)?v:[v.id,v.label]);
     choices($id('custom-algorithm-variant'),variants,'classic');
     const policies=(config.packing_policies||[['preference_genes','Evolución de claves continuas (estándar)'],['bilevel','Bi-nivel voraz (prioridad y volumen determinista)']]).map(v=>Array.isArray(v)?v:[v.id,v.label]);
     choices($id('custom-packing-policy'),policies,'preference_genes');
