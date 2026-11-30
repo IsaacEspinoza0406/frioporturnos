@@ -13,7 +13,7 @@ Revisión del 30 de noviembre de 2026 sobre la rama `codex/frioporturnos-demo-fi
 | Restricción térmica y objetivos | Caso compatible devolvió finalistas y caso incompatible ninguno; interfaz expone fórmula y resultados. | Modelo académico; no equivale a pruebas físicas ni asegura óptimo global. No se contrastaron manualmente todos los cálculos térmicos. |
 | Clima | Selector ofrece 32 capitales y ejecución con perfiles locales disponibles. Comparación de métodos y fecha original visible en navegador. | Sustituye las localidades iniciales de la propuesta según decisión posterior del usuario. ERA5 es reanálisis, no medición directa; cobertura depende de archivos locales y no se verificó íntegramente para las 32. |
 | Resultados y algoritmo | En navegador se mostraron tres finalistas, dimensiones, masa, curvas y explicación específica de AG y búsqueda aleatoria. | Los tres son los mejores encontrados por la búsqueda y su archivo, no una prueba de los tres mejores globales. Contraste independiente completo contra JSON aún pendiente. |
-| Comparación climática y demostración de escala | Casos Toluca, Hermosillo y 80 pedidos ejecutados individualmente en núcleo. | Falta ensayar visualmente la repetición climática completa y la ronda de 80 en navegador en esta revisión. |
+| Comparación climática y demostración de escala | Casos Toluca, Hermosillo y 80 pedidos ejecutados individualmente en núcleo; ronda de 80 repetida en navegador de Aguascalientes a Hermosillo. | Falta ensayar visualmente el par Toluca/Hermosillo y contrastar el informe descargado. |
 
 ## Casos ejecutados en núcleo
 
