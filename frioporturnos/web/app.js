@@ -156,7 +156,7 @@ function renderClimateStudy(data, pair){
  if(!isCustom) return;
  const available=(options.custom_climates||[]).filter(c=>c.downloaded);
  setOptions('repeat-climate',available.map(c=>[c.id,c.locality||c.label]),available.some(c=>c.id===data.climate_id)?data.climate_id:available[0]?.id);
- if(!available.length){$('repeat-controls').disabled=true;$('repeat-error').hidden=false;$('repeat-error').textContent='Descarga un perfil de capital para habilitar la comparación climática.';return;}
+ if(!available.length){$('repeat-controls').disabled=true;$('repeat-error').hidden=false;$('repeat-error').textContent='No hay perfiles de capital para comparar en este equipo.';return;}
  repeatDateLimits();
  const date=$('repeat-date');
  const currentDay=data.scenario.departure.slice(0,10), nextDay=new Date(currentDay+'T00:00:00Z');
@@ -175,7 +175,7 @@ function renderClimateStudy(data, pair){
  const label=s=>`${s.locality} · ${s.departure.replace('T',' ')}`;
  $('climate-pair-context').textContent='Base: '+label(base)+'. Repetida: '+label(repeated)+'.';
  const metric=(n,d=2,unit='')=>n==null?'—':num(n,d)+unit;
- $('climate-pair-table').innerHTML=table(['Corrida','Método','Semilla','Válidas / evaluadas','Aptitud','Costo (MXN)','Masa (kg)','Completitud','Pedidos entregables'],
+ $('climate-pair-table').innerHTML=table(['Corrida','Método','Semilla','Válidas / evaluadas','Aptitud','Costo (MXN)','Masa (kg)','Cumplimiento según prioridad','Pedidos que cumplen'],
    [['Base',base.runs],['Repetida',repeated.runs]].flatMap(([name,values])=>values.map(row=>[
      name,row.method==='genetic'?'AG':'Aleatoria',esc(row.seed),`${row.valid_evaluations} / ${row.evaluations}`,
      metric(row.best_fitness,6),metric(row.best_cost_mxn),metric(row.best_mass_kg),
@@ -197,10 +197,11 @@ async function selectClimateResult(which){
 function showView(data,pair=null){
  view=data;runs=data.report.runs||[data.report];
  let index=runs.findIndex(r=>r.method===data.default_method&&r.parameters.seed===data.default_seed);if(index<0)index=0;
- $('origin').textContent=data.origin==='saved'?'RESULTADO GUARDADO · NO ES UNA CORRIDA NUEVA':'NUEVA EJECUCIÓN · PARÁMETROS SELECCIONADOS';
+ $('origin').textContent=data.origin==='saved'?'Demostración guardada':'Simulación nueva';
  $('view-title').textContent=data.label;
  const meta=data.inputs?.climate_profile||runs[0].climate_profile||runs[0].finalists?.[0]?.evaluation?.climate_profile||{},s=data.scenario;
- $('view-context').textContent=`${s.locality} · ${s.departure.replace('T',' ')} → ${s.end.replace('T',' ')} · ${meta.nature==='synthetic'?'Clima SINTÉTICO':'Clima histórico ERA5'} · ${meta.source||'Open-Meteo'}${meta.timezone?' · '+meta.timezone:''}. Modelo y costos académicos.${data.elapsed_seconds!=null?' Duración: '+num(data.elapsed_seconds,2)+' s.':''}`;
+ $('view-context').textContent=`${s.locality} · ${s.departure.replace('T',' ')} → ${s.end.replace('T',' ')} · ${meta.nature==='synthetic'?'clima sintético':'clima histórico'}. Estimaciones del modelo.`;
+ $('run-filter').hidden=runs.length<2;
  $('download').setAttribute('aria-disabled','false');
  setOptions('run-selector',runs.map((r,i)=>[i,`${r.method==='genetic'?'AG':'Aleatoria'} · semilla ${r.parameters.seed} · ${r.evaluations_performed} evaluaciones`]),index);
  renderComparison();selectRun();renderClimateStudy(data,pair);updateDownload();
@@ -217,11 +218,12 @@ function renderComparison(){
 }
 function selectRun(){
  run=runs[Number($('run-selector').value)];selection='0';
- $('run-summary').textContent=`${run.evaluations_performed} evaluaciones · ${run.valid_evaluations} válidas · ${run.distinct_valid_designs} diseños válidos distintos · ${run.message}.`;
+ $('run-summary').textContent=run.finalists.length?(run.finalists.length===1?'1 diseño finalista.':`${run.finalists.length} diseños finalistas · mejor puntuación primero.`):'';
+ $('search-diagnostics').textContent=`${run.evaluations_performed} evaluaciones · ${run.valid_evaluations} válidas · ${run.distinct_valid_designs} diseños válidos distintos. ${run.message}${view.elapsed_seconds!=null?' Duración: '+num(view.elapsed_seconds,2)+' s.':''}`;
  const f=run.fitness_settings;
  $('fitness-description').textContent=`Aptitud = ${f.completeness_weight} × completitud/100 − ${f.cost_weight} × costo/${f.cost_reference_mxn} MXN − ${f.mass_weight} × masa/${f.mass_reference_kg} kg. Modelo académico; mayor aptitud es mejor.`;
- $('finalists').innerHTML=table(['Diseño','Aptitud','Costo MXN','Masa total al salir kg','Completitud ponderada','Entregables / solicitados','% de paquetes'],run.finalists.map((f,i)=>{const e=f.evaluation;return [
-   `<button type="button" data-finalist="${i}">Finalista ${f.rank}</button>`,num(f.fitness,6),num(e.accounting.cost_mxn),num(e.loaded_mass_kg,3),num(e.thermal_weighted_completeness_pct)+' %',`${e.completed_count} / ${e.requested_count}`,num(100*e.completed_count/e.requested_count)+' %'];}));
+ $('finalists').innerHTML=table(['Diseño','Puntuación','Costo (MXN)','Masa al salir (kg)','Cumplimiento según prioridad','Pedidos que cumplen / total'],run.finalists.map((f,i)=>{const e=f.evaluation;return [
+   `<button type="button" data-finalist="${i}">${i===0?'Recomendado':`Finalista ${f.rank}`}</button>`,num(f.fitness,4),num(e.accounting.cost_mxn),num(e.loaded_mass_kg,2),num(e.thermal_weighted_completeness_pct)+' %',`${e.completed_count} de ${e.requested_count}`];}));
  document.querySelectorAll('[data-finalist]').forEach(button=>button.addEventListener('click',()=>{$('design-selector').value=button.dataset.finalist;selectDesign();}));
  $('no-solutions').hidden=run.finalists.length>0;$('no-solutions').textContent='La búsqueda terminó sin diseños válidos. Es un resultado de la corrida, no un error. '+run.message;
  const entries=run.finalists.map((f,i)=>[i,`Finalista ${f.rank} · válido`]);if(view.reference)entries.push(['reference','Diseño inicial · '+(view.reference.design_valid?'válido':'inválido')]);
@@ -234,15 +236,15 @@ function renderReference(){
  const reference=view.reference;$('reference-section').hidden=!reference;if(!reference)return;
  const best=run.finalists[0]?.evaluation;
  const row=(name,e)=>[esc(name),`<span class="badge ${e.design_valid?'good':'bad'}">${e.design_valid?'Válido':'Inválido'}</span>`,num(e.accounting.cost_mxn),num(e.loaded_mass_kg,3),num(e.thermal_weighted_completeness_pct)+' %',`${e.completed_count}/${e.requested_count}`,esc(e.package_results.filter(p=>p.first_violation).map(p=>`${p.id}: ${p.first_violation.reason} a las ${climateClock(p.first_violation.time,e.climate_profile)}`).join('; ')||'Sin desviaciones térmicas')];
- $('reference-summary').innerHTML=table(['Diseño','Estado','Costo MXN','Masa kg','Completitud','Entregables','Primera desviación'],[row('Inicial',reference),...(best?[row('Mejor encontrado',best)]:[])]);
+ $('reference-summary').innerHTML=table(['Diseño','Estado','Costo MXN','Masa kg','Cumplimiento según prioridad','Pedidos que cumplen','Primera desviación'],[row('Inicial',reference),...(best?[row('Mejor encontrado',best)]:[])]);
 }
 function selectDesign(){
  selection=$('design-selector').value;design=selection==='reference'?view.reference:run.finalists[Number(selection)]?.evaluation;if(!design)return;
  const e=design,c=e.candidate;
- $('metrics').innerHTML=[['Validez del diseño',e.design_valid?'Válido':'Inválido'],['Completitud ponderada',num(e.thermal_weighted_completeness_pct)+' %'],['Paquetes entregables',`${e.completed_count} / ${e.requested_count} (${num(100*e.completed_count/e.requested_count)} %)`],['Masa total al salir',num(e.loaded_mass_kg,3)+' kg']].map(([label,value])=>`<div class="metric"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('');
- $('design-description').innerHTML=`<div class="config-grid"><p><strong>Exterior L × W × H:</strong> ${[c.exterior.length,c.exterior.width,c.exterior.height].map(v=>num(v,3)).join(' × ')} cm</p><p><strong>Costo académico:</strong> ${num(e.accounting.cost_mxn)} MXN</p><p><strong>Materiales cuerpo / puerta 1 / puerta 2:</strong> ${[c.body_material,c.door1_material,c.door2_material].map(esc).join(' / ')}</p><p><strong>Espesores cuerpo / puertas / divisor:</strong> ${[c.body_mm,c.door1_mm,c.door2_mm,c.divider_mm].map(v=>num(v,3)).join(' / ')} mm</p><p><strong>Divisor:</strong> ${num(c.divider_fraction,6)} (${num(100*c.divider_fraction)} % del largo útil para C1)</p><p><strong>Refrigerante C1 / C2:</strong> ${c.coolant.map(r=>num(r.mass_kg,4)).join(' / ')} kg</p></div><p class="muted">Cobertura preliminar: ${num(e.preliminary_weighted_coverage_pct)} %. Masa de paquetes: ${num(e.loaded.reduce((s,p)=>s+p.mass_kg,0),3)} kg; la masa total incluye contenedor y refrigerante. ${esc(selection==='reference'?view.reference_note:'Dimensiones sin redondeo ni reparación posterior disponibles en el JSON.')}</p>`;
+ $('metrics').innerHTML=[['Estado del diseño',e.design_valid?'Válido':'Inválido'],['Pedidos que cumplen',`${e.completed_count} de ${e.requested_count}`],['Pedidos pendientes',e.pending.length],['Costo estimado',num(e.accounting.cost_mxn)+' MXN'],['Masa al salir',num(e.loaded_mass_kg,2)+' kg']].map(([label,value])=>`<div class="metric"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('');
+ $('design-description').innerHTML=`<div class="config-grid"><p><strong>Exterior L × W × H:</strong> ${[c.exterior.length,c.exterior.width,c.exterior.height].map(v=>num(v,3)).join(' × ')} cm</p><p><strong>Costo académico:</strong> ${num(e.accounting.cost_mxn)} MXN</p><p><strong>Materiales cuerpo / puerta 1 / puerta 2:</strong> ${[c.body_material,c.door1_material,c.door2_material].map(esc).join(' / ')}</p><p><strong>Espesores cuerpo / puertas / divisor:</strong> ${[c.body_mm,c.door1_mm,c.door2_mm,c.divider_mm].map(v=>num(v,3)).join(' / ')} mm</p><p><strong>Divisor:</strong> ${num(c.divider_fraction,6)} (${num(100*c.divider_fraction)} % del largo útil para C1)</p><p><strong>Refrigerante C1 / C2:</strong> ${c.coolant.map(r=>num(r.mass_kg,4)).join(' / ')} kg</p></div><p class="muted">Cumplimiento según prioridad: ${num(e.thermal_weighted_completeness_pct)} %. Pedidos que cumplen (porcentaje simple): ${num(100*e.completed_count/e.requested_count)} %. Cobertura preliminar: ${num(e.preliminary_weighted_coverage_pct)} %. Masa de paquetes: ${num(e.loaded.reduce((s,p)=>s+p.mass_kg,0),3)} kg; la masa total incluye contenedor y refrigerante. ${esc(selection==='reference'?view.reference_note:'Dimensiones sin redondeo ni reparación posterior disponibles en el JSON.')}</p>`;
  const bases=[...new Set(e.loaded.map(p=>p.origin_cm[2]))].sort((a,b)=>a-b);
- setOptions('layer-selector',[['all','Todas las bases Z'],...bases.map((z,i)=>[i,`Base Z = ${num(z,3)} cm`])],'all');
+ setOptions('layer-selector',[['all','Todos los niveles'],...bases.map((z,i)=>[i,`Nivel ${i+1} · ${num(z,3)} cm`])],'all');
  setOptions('package-selector',e.loaded.map(p=>[p.id,`${p.id} · compartimento ${p.compartment}`]));
  $('pending').innerHTML=e.pending.length?table(['Pedido','Prioridad','Motivo'],e.pending.map(p=>[esc(p.id),esc(p.priority),esc(p.reason)])):'<p>Sin pedidos pendientes.</p>';
  $('coolant').innerHTML=table(['Compartimento','Energía inicial J','Consumida J','Remanente J','Agotamiento'],e.coolant_energy.map(r=>[esc(r.compartment),num(r.initial_j),num(r.consumed_j),num(r.remaining_j),esc(r.exhausted_at?climateClock(r.exhausted_at,e.climate_profile):'No agotado')]));
@@ -365,15 +367,6 @@ function updateDownload(){
  $('download').download=`frioporturnos-${view.origin==='saved'?'guardado':'nuevo'}-${view.scenario_id}.json`;
 }
 async function init(){try{
- window.addEventListener('climate-options-updated',event=>{
-  if(!options)return;
-  options.custom_climates=event.detail||[];
-  if(!$('climate-study').hidden){
-   const available=options.custom_climates.filter(c=>c.downloaded),selected=$('repeat-climate').value;
-   setOptions('repeat-climate',available.map(c=>[c.id,c.locality||c.label]),available.some(c=>c.id===selected)?selected:available[0]?.id);
-   if(available.length)repeatDateLimits();
-  }
- });
  for(const key of ['editor','packages','vehicle','execute','results','catalog']) $('nav-'+key).addEventListener('click',()=>setPanel(key,true));
  $('view-catalog').addEventListener('click',()=>setPanel('catalog',true));
  $('repeat-climate').addEventListener('change',repeatDateLimits);
