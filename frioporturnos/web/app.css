@@ -235,3 +235,13 @@ footer {color:var(--console-secondary)}
 .draft-bar p {margin:0 auto 0 0;flex:1}
 .draft-bar p:empty {display:none}
 .draft-bar button {min-height:36px}
+
+.job-monitor {display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap;padding:.75rem 1rem}
+#job-meter {display:flex;flex-wrap:wrap;align-items:center;gap:.6rem}
+#job-progress {width:min(13rem,100%);height:.55rem;accent-color:#dededa}
+#job-progress-count {font-variant-numeric:tabular-nums}
+#no-solutions p:first-child {margin-top:0;font-weight:650}
+#no-solutions ul {padding-inline-start:1.25rem;margin-bottom:0}
+#no-solutions li+li {margin-top:.45rem}
+#package-filters {margin-bottom:1rem;padding-bottom:.75rem;border-bottom:1px solid var(--console-rule)}
+#package-matches {margin:.25rem 0}

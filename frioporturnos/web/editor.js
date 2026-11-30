@@ -37,6 +37,8 @@ const roundEditor = (() => {
     'vehicle-length','vehicle-width','vehicle-height','vehicle-mass','vehicle-coolant','weight-completeness',
     'weight-cost','weight-mass','reference-cost','reference-mass','custom-seed','custom-population','custom-budget'];
   let draftStore, pendingDraft, currentZone, dirty=false;
+  const zoneFormats=new Map(), offsetCache=new Map();
+  const packageFilterThreshold=10;
 
   function create(tag, name, text) {
     const node=document.createElement(tag);
@@ -50,13 +52,21 @@ const roundEditor = (() => {
   }
   function localStamp(utc, zone) {
     if(!utc||!zone) return '';
-    const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(utc)).map(p=>[p.type,p.value]));
+    const parts=Object.fromEntries(zoneFormat(zone).formatToParts(new Date(utc)).map(p=>[p.type,p.value]));
     return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+  }
+  function zoneFormat(zone) {
+    if(!zoneFormats.has(zone))zoneFormats.set(zone,new Intl.DateTimeFormat('en-CA',{
+      timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',
+    }));
+    return zoneFormats.get(zone);
   }
   function offsetCandidates(local, zone) {
     if(!local||!zone) return [];
     const target=local.slice(0,16),wall=Date.parse(target+':00Z'),offsets=new Set();
-    const format=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+    const key=zone+'|'+target;
+    if(offsetCache.has(key))return offsetCache.get(key);
+    const format=zoneFormat(zone);
     for(let h=-36;h<=36;h+=3){
       const sample=wall+h*3600000,parts=Object.fromEntries(format.formatToParts(new Date(sample)).map(p=>[p.type,p.value]));
       const localWall=Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day),Number(parts.hour),Number(parts.minute),Number(parts.second));
@@ -70,7 +80,10 @@ const roundEditor = (() => {
         matches.push(`${sign}${String(Math.floor(abs/60)).padStart(2,'0')}:${String(abs%60).padStart(2,'0')}`);
       }
     }
-    return [...new Set(matches)].sort();
+    const result=[...new Set(matches)].sort();
+    if(offsetCache.size>=2048)offsetCache.delete(offsetCache.keys().next().value);
+    offsetCache.set(key,result);
+    return result;
   }
   function localTimeIssue(value,candidates,zone) {
     return zone&&value&&!candidates.length?'Esta hora no existe en la zona de la capital. Cámbiala para continuar.':'';
@@ -238,6 +251,7 @@ const roundEditor = (() => {
     }
   }
   function reveal(node){
+    if(node.closest('[data-package-row][hidden]'))clearPackageFilters();
     for(let current=node.parentElement;current;current=current.parentElement){
       if(current.tagName==='DETAILS') current.open=true;
     }
@@ -279,7 +293,7 @@ const roundEditor = (() => {
       stop_id:stops[0]?.key || '',window_start:blankDate('round-departure',''),
       window_end:blankDate('round-end',''),initial_c:'-20',min_c:'-24',max_c:'-15',
     }});
-    renderRows(key);
+    appendPackageRow(packages.at(-1));
     if(!initial) focusRow(key);
   }
   function focusRow(key) {
@@ -346,6 +360,49 @@ const roundEditor = (() => {
     details.append(body);
     return details;
   }
+  function filterText(text) {
+    return text.normalize('NFD').replace(/\p{M}/gu,'').trim().toLowerCase();
+  }
+  function clearPackageFilters(){
+    $id('package-search').value='';
+    $id('package-stop-filter').value='';
+    applyPackageFilters();
+  }
+  function refreshPackageFilterOptions(){
+    const select=$id('package-stop-filter'),previous=select.value;
+    choices(select,[['','Todas las paradas'],['unassigned','Sin parada'],...stopChoices().slice(1)],
+      previous==='unassigned'||stops.some(stop=>stop.key===previous)?previous:'');
+    if(packages.length<packageFilterThreshold)clearPackageFilters();else applyPackageFilters();
+  }
+  function applyPackageFilters(){
+    const rows=$id('package-rows').children;
+    const query=filterText(value('package-search')), stop=value('package-stop-filter');
+    let visible=0;
+    for(let i=0;i<rows.length;i++){
+      const data=packages[i].data;
+      const match=(!query||filterText(data.id).includes(query)) && (!stop||data.stop_id===(stop==='unassigned'?'':stop));
+      rows[i].hidden=!match;
+      if(match)visible++;
+    }
+    const active=!!(query||stop);
+    $id('package-filters').hidden=packages.length<packageFilterThreshold;
+    $id('clear-package-filters').hidden=!active;
+    const result=$id('package-matches');
+    const message=!active?'':visible?`${visible} de ${packages.length} pedidos`:'Ningún pedido coincide.';
+    if(result.textContent!==message)result.textContent=message;
+  }
+  function appendPackageRow(row){
+    const box=renderRecord(row,packages.length-1,'package',true),list=$id('package-rows');
+    list.append(box);
+    if(packages.length===2)list.firstElementChild.querySelector('[data-action="remove"]').disabled=false;
+    if(packages.length===maxPackages)
+      list.querySelectorAll('[data-action="duplicate"]').forEach(button=>button.disabled=true);
+    $id('package-count').textContent=packages.length;
+    $id('add-package').disabled=packages.length>=maxPackages;
+    applyPackageFilters();
+    if(box.hidden) clearPackageFilters(); // Si no coincide, revelar el pedido recién creado.
+    refreshSummary();
+  }
   function renderRows(focusKey) {
     const open=new Set([...document.querySelectorAll('.editor-record[open]')].map(d=>d.dataset.rowKey));
     const rerender=(id,items,kind)=>{
@@ -359,6 +416,7 @@ const roundEditor = (() => {
     $id('package-count').textContent=packages.length;
     $id('add-stop').disabled=stops.length>=maxStops;
     $id('add-package').disabled=packages.length>=maxPackages;
+    refreshPackageFilterOptions();
     refreshSummary();
   }
   function onRowInput(event,kind) {
@@ -386,6 +444,11 @@ const roundEditor = (() => {
         choices(other.querySelector('[data-field="stop_id"]'),stopChoices(),packages[i].data.stop_id);
         other.querySelector('.record-meta').textContent=formatSummary(packages[i],'package');
       });
+      refreshPackageFilterOptions();
+    }
+    if(kind==='package'&&['id','stop_id'].includes(el.dataset.field)&&event.type==='change'){
+      applyPackageFilters();
+      if(box.hidden)$id('package-search').focus();
     }
   }
   function onRecordAction(event,kind) {
@@ -409,7 +472,7 @@ const roundEditor = (() => {
       const orig=records[index];
       const copy={key:String(nextKey++),data:{...orig.data,id:unique(orig.data.id.trim()||'Pedido',records)}};
       records.push(copy);
-      renderRows(copy.key);
+      appendPackageRow(copy);
       focusRow(copy.key);
       $id('editor-status').textContent=`Pedido duplicado: ${copy.data.id}. Total: ${records.length}.`;
     } else if(name==='up'||name==='down'){
@@ -536,6 +599,11 @@ const roundEditor = (() => {
     choices($id('round-refrigerant'),Object.entries(catalog.refrigerants).map(([id,item])=>[id,item.label]));
     populateDefaults();
     initDraft();
+    $id('package-search').addEventListener('input',applyPackageFilters);
+    $id('package-stop-filter').addEventListener('change',applyPackageFilters);
+    $id('clear-package-filters').addEventListener('click',()=>{
+      clearPackageFilters();$id('package-search').focus();
+    });
     $id('round-climate').addEventListener('change',()=>{
       climateChanged(currentZone);
       currentZone=selectedClimate()?.timezone;
@@ -561,10 +629,10 @@ const roundEditor = (() => {
     });
     $id('custom-form').addEventListener('input',e=>{
       if(e.target.getAttribute('aria-invalid')==='true') note('');
-      if(e.target.id!=='round-climate') saveDraft();
+      if(e.target.id!=='round-climate'&&!e.target.closest('#package-filters')) saveDraft();
     });
     $id('custom-form').addEventListener('change',e=>{
-      if(e.target.id==='round-climate'||e.target.tagName==='SELECT'||e.target.dataset.field) saveDraft();
+      if(!e.target.closest('#package-filters')&&(e.target.id==='round-climate'||e.target.tagName==='SELECT'||e.target.dataset.field)) saveDraft();
     });
     $id('custom-controls').disabled=false;
     $id('editor-status').textContent='';

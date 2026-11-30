@@ -17,9 +17,9 @@ En Windows usa `python` si tu instalación no reconoce `python3`. En macOS, si `
 ## Configurar y simular una ronda
 
 1. En **Ronda**, elige la capital de referencia. El selector identifica las capitales cuyo perfil no está disponible en el equipo.
-2. Agrega y ordena las paradas; fija sus horas y duración de apertura. Agrega pedidos o duplícalos de uno en uno y captura dimensiones, masa, prioridad, destino, ventana de recepción y temperaturas. Una prioridad mayor pesa más en la completitud; el algoritmo decide el orden de carga.
+2. Agrega y ordena las paradas; fija sus horas y duración de apertura. Agrega pedidos o duplícalos de uno en uno y captura dimensiones, masa, prioridad, destino, ventana de recepción y temperaturas. Una prioridad mayor pesa más en la completitud; el algoritmo decide el orden de carga. A partir de 10 pedidos puedes buscar por identificador o filtrar por parada sin cambiar el contenido de la ronda.
 3. Indica el espacio útil y el límite de masa del **contenedor cargado**, incluida la mercancía, el aislamiento y el refrigerante. Selecciona el refrigerante y cuánto hay disponible. En **Catálogo** puedes consultar las propiedades y su procedencia sin editarlas.
-4. Ejecuta el algoritmo genético o compáralo con búsqueda aleatoria. Las dos búsquedas comparten presupuesto y condiciones iniciales. Examina los finalistas y descarga el informe JSON. Para contrastar el clima, repite la misma ronda con otra fecha o capital descargada desde los resultados.
+4. Ejecuta el algoritmo genético o compáralo con búsqueda aleatoria. Las dos búsquedas comparten presupuesto y condiciones iniciales. El indicador cuenta evaluaciones reales; cancelar termina después de la evaluación en curso, conserva el resultado anterior y no genera un informe parcial. Si no hay finalistas, se muestran las restricciones observadas, no una prueba de inexistencia. Examina los finalistas y descarga el informe JSON. Para contrastar el clima, repite la misma ronda con otra fecha o capital descargada desde los resultados.
 
 El borrador se guarda en este navegador al editar la ronda. Tras recargar, usa **Restaurar borrador** para recuperarla; **Nueva ronda** permite descartarla. Cambiar de capital conserva los horarios locales y valida las fechas y la zona elegida. El borrador no incluye resultados ni se comparte entre navegadores o puertos.
 
@@ -41,4 +41,4 @@ La simulación térmica, los parámetros de materiales y los costos son académi
 - [Especificación de la configuración web](docs/superpowers/specs/2026-11-29-configuracion-web-local-design.md)
 - [Perfiles climáticos horarios de capitales](docs/clima-capitales-local.md)
 
-Desde la raíz, `python3 -m unittest discover -s tests -v` ejecuta la suite. Si tienes Node.js, `node --test tests/round_draft.test.cjs` verifica el almacenamiento del borrador. Para reevaluar los finalistas de una descarga de una ronda personalizada, usa `python3 -m frioporturnos.verify_search informe.json --export auditoria.json`. Esta verificación de software no calibra el modelo térmico con mediciones físicas.
+Desde la raíz, `python3 -m unittest discover -s tests -v` ejecuta la suite. Si tienes Node.js, `node --test tests/*.test.cjs` verifica el almacenamiento del borrador y el resumen de restricciones. Para reevaluar los finalistas de una descarga de una ronda personalizada, usa `python3 -m frioporturnos.verify_search informe.json --export auditoria.json`. Esta verificación de software no calibra el modelo térmico con mediciones físicas.

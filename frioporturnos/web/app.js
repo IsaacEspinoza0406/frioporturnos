@@ -23,6 +23,7 @@ function localDateFromUtc(t,zone){return climateLocalParts(t,zone).slice(0,16).r
 const palette=['#a5a5a5','#d1d1d1','#777777','#eeeeee','#999999','#bcbcbc'];
 let options, view, run, runs=[], design, selection='0', busy=false, jobId=null;
 let panel='editor', jobOrigin='preset', customReady=false, climateStudy=null;
+let jobPanel, cancelling=false;
 
 async function api(path, body) {
   const response=await fetch(path, body===undefined ? {} : {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -99,38 +100,92 @@ function execute(action){
  return startJob({scenario:$('scenario').value,climate:$('climate').value,seed:Number($('seed').value),
    population:Number($('population').value),budget:Number($('budget').value),action},'preset');
 }
+function monitorError(message=''){
+ $('job-monitor-error').textContent=message;
+ $('job-monitor-error').hidden=!message;
+}
+function updateMonitor(message, job=null){
+ $('job-monitor').hidden=false;
+ if($('job-phase').textContent!==message) $('job-phase').textContent=message;
+ const total=job?.evaluations_total;
+ const meter=$('job-progress');
+ if(Number.isInteger(total)&&total>0){
+  meter.max=total;meter.value=job.evaluations_done;
+  $('job-progress-count').textContent=`${job.evaluations_done} de ${total} evaluaciones`;
+ }else{
+  meter.removeAttribute('value');$('job-progress-count').textContent='';
+ }
+}
+function finishMonitor(message, {result=false, hide=false}={}){
+ const cancelFocused=document.activeElement===$('cancel-job');
+ jobId=null;cancelling=false;
+ $('cancel-job').hidden=true;$('job-meter').hidden=true;$('view-new-result').hidden=!result;
+ $('dismiss-job').hidden=false;
+ updateMonitor(message);
+ if(hide) $('job-monitor').hidden=true;
+ else if(cancelFocused) $('job-phase').focus({preventScroll:true});
+ setBusy(false);
+}
 function jobError(problem, status){
  error(problem.message);
  if(jobOrigin==='custom') roundEditor.note(problem.message,problem.field);
  if(jobOrigin==='climate') repeatError(problem.message);
  jobStatus(status);
- setBusy(false);
+ finishMonitor(status);
+ monitorError(problem.message);
 }
 async function startJob(request, origin){
  if(busy)return;
- jobOrigin=origin;
+ jobOrigin=origin;jobPanel=panel;
  error('');repeatError('');setBusy(true);
- jobStatus(origin==='climate'?'Iniciando una repetición con el nuevo clima…':'Iniciando una nueva ejecución…');
+ $('job-meter').hidden=false;$('dismiss-job').hidden=true;$('view-new-result').hidden=true;
+ monitorError();
+ if(origin==='custom') $('editor-status').textContent='';
+ updateMonitor('Preparando simulación…');
  try{
-   const job=await api('/api/jobs',request);jobId=job.id;poll();
+   const job=await api('/api/jobs',request);jobId=job.id;
+   $('cancel-job').hidden=false;$('cancel-job').disabled=false;
+   poll(jobId,job);
  }catch(e){
-   setBusy(false);
    jobError(e,'No se inició la corrida. Revisa los datos e inténtalo de nuevo.');
  }
 }
-async function poll(){
+async function cancelJob(){
+ const id=jobId;
+ if(!id||cancelling)return;
+ cancelling=true;$('cancel-job').disabled=true;monitorError();
  try{
-   const job=await api('/api/jobs/'+jobId);
-   jobStatus(`${job.message} · ${num(job.elapsed_seconds,1)} s. El resultado anterior permanece disponible mientras termina.`);
-   if(job.state==='running'){setTimeout(poll,350);return;}
-   if(job.state==='error')throw new Error(job.message);
-   const data=await api('/api/jobs/'+jobId+'/result');
-   showView(data);
-   jobStatus(`${job.message} · ${num(job.elapsed_seconds,2)} s · resultado NUEVO. Descarga el JSON para conservarlo.`);
-   setPanel('results',panel!=='results');
-   setBusy(false);
+  const job=await api('/api/jobs/'+id+'/cancel',{});
+  if(id===jobId&&job.state==='running') updateMonitor('Cancelando al terminar la evaluación en curso…',job);
  }catch(e){
-   setBusy(false);
+  if(id!==jobId)return;
+  cancelling=false;$('cancel-job').disabled=false;
+  monitorError('No se pudo solicitar la cancelación. La simulación sigue en seguimiento.');
+ }
+}
+async function poll(id, initial=null){
+ try{
+   const job=initial||await api('/api/jobs/'+id);
+   if(id!==jobId)return;
+   if(job.state==='running'){
+    const method=job.method==='random'?'Búsqueda aleatoria':'Algoritmo genético';
+    const message=job.cancel_requested||cancelling?'Cancelando al terminar la evaluación en curso…':method+' en curso';
+    updateMonitor(message,job);
+    setTimeout(()=>poll(id),350);return;
+   }
+   if(job.state==='cancelled'){
+    finishMonitor('Simulación cancelada. Se conserva el resultado anterior.');
+    monitorError();return;
+   }
+   if(job.state==='error')throw new Error(job.message);
+   updateMonitor('Preparando resultados…',job);
+   $('cancel-job').disabled=true;
+   const data=await api('/api/jobs/'+id+'/result');
+   showView(data);
+   const showNow=panel===jobPanel||panel==='results';
+   finishMonitor(job.message,{result:!showNow,hide:showNow});
+   if(panel===jobPanel&&panel!=='results') setPanel('results',true);
+ }catch(e){
    jobError(e,'Error de ejecución o de conexión. El resultado anterior no fue reemplazado.');
  }
 }
@@ -216,6 +271,47 @@ function renderComparison(){
   winners.push(`Semilla ${seed}: ${a==null&&b==null?'sin soluciones':a==null?'gana aleatoria':b==null?'gana AG':a===b?'empate':a>b?'gana AG':'gana aleatoria'}`);}
  $('comparison-message').textContent=winners.join(' · ')+'. Cada método usa el mismo presupuesto, escenario, pesos y referencias.';
 }
+const diagnosticGroups={
+  hot:['Temperatura superior al límite','Revisa la temperatura inicial, los límites y el refrigerante disponible.'],
+  cold:['Temperatura inferior al límite','Revisa la temperatura inicial y el rango permitido para esos pedidos.'],
+  thermal:['Desviación térmica','Revisa las temperaturas y los límites de los pedidos.'],
+  no_loaded_packages:['Ningún pedido cargado','Revisa dimensiones, masa máxima y ventanas de recepción.'],
+  physical_design:['Configuración física fuera de los límites','Revisa el espacio de carga, la masa máxima y el refrigerante disponible.'],
+  other:['Otra restricción','Consulta los detalles del informe descargable.'],
+};
+function summarizeConstraints(report){
+ const counts=new Map();
+ for(const row of report.evaluation_log||[]){
+  if(row.valid) continue;
+  const categories=new Set((row.constraints||[]).map(({type,reason})=>{
+   if(type==='thermal_range')return reason==='calor'?'hot':reason==='frio'?'cold':'thermal';
+   return type==='no_loaded_packages'||type==='physical_design'?type:'other';
+  }));
+  for(const category of categories) counts.set(category,(counts.get(category)||0)+1);
+ }
+ return [...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+}
+function renderNoSolutions(report){
+ const box=$('no-solutions');
+ box.hidden=report.finalists.length>0;
+ box.replaceChildren();
+ if(box.hidden)return;
+ const message=document.createElement('p');
+ message.textContent=`No se encontraron diseños válidos en ${report.evaluations_performed} evaluaciones. No es un error ni prueba que no exista un diseño viable.`;
+ box.append(message);
+ const reasons=summarizeConstraints(report);
+ if(!reasons.length)return;
+ const note=document.createElement('p');
+ note.textContent='Restricciones observadas. Una misma evaluación puede aparecer en más de una causa.';
+ const list=document.createElement('ul');
+ for(const [key,count] of reasons){
+  const [label,tip]=diagnosticGroups[key];
+  const item=document.createElement('li');
+  item.textContent=`${label} · ${count} de ${report.evaluations_performed} evaluaciones. ${tip}`;
+  list.append(item);
+ }
+ box.append(note,list);
+}
 function selectRun(){
  run=runs[Number($('run-selector').value)];selection='0';
  $('run-summary').textContent=run.finalists.length?(run.finalists.length===1?'1 diseño finalista.':`${run.finalists.length} diseños finalistas · mejor puntuación primero.`):'';
@@ -225,7 +321,7 @@ function selectRun(){
  $('finalists').innerHTML=table(['Diseño','Puntuación','Costo (MXN)','Masa al salir (kg)','Cumplimiento según prioridad','Pedidos que cumplen / total'],run.finalists.map((f,i)=>{const e=f.evaluation;return [
    `<button type="button" data-finalist="${i}">${i===0?'Recomendado':`Finalista ${f.rank}`}</button>`,num(f.fitness,4),num(e.accounting.cost_mxn),num(e.loaded_mass_kg,2),num(e.thermal_weighted_completeness_pct)+' %',`${e.completed_count} de ${e.requested_count}`];}));
  document.querySelectorAll('[data-finalist]').forEach(button=>button.addEventListener('click',()=>{$('design-selector').value=button.dataset.finalist;selectDesign();}));
- $('no-solutions').hidden=run.finalists.length>0;$('no-solutions').textContent='La búsqueda terminó sin diseños válidos. Es un resultado de la corrida, no un error. '+run.message;
+ renderNoSolutions(run);
  const entries=run.finalists.map((f,i)=>[i,`Finalista ${f.rank} · válido`]);if(view.reference)entries.push(['reference','Diseño inicial · '+(view.reference.design_valid?'válido':'inválido')]);
  setOptions('design-selector',entries,run.finalists.length?0:'reference');$('detail-section').hidden=!entries.length;
  if(!entries.length){setOptions('package-selector',[]);setOptions('layer-selector',[]);selection='';}
@@ -367,6 +463,9 @@ function updateDownload(){
  $('download').download=`frioporturnos-${view.origin==='saved'?'guardado':'nuevo'}-${view.scenario_id}.json`;
 }
 async function init(){try{
+ $('cancel-job').addEventListener('click',cancelJob);
+ $('view-new-result').addEventListener('click',()=>{$('job-monitor').hidden=true;setPanel('results',true);});
+ $('dismiss-job').addEventListener('click',()=>{$('job-monitor').hidden=true;$('nav-'+panel).focus({preventScroll:true});});
  for(const key of ['editor','packages','vehicle','execute','results','catalog']) $('nav-'+key).addEventListener('click',()=>setPanel(key,true));
  $('view-catalog').addEventListener('click',()=>setPanel('catalog',true));
  $('repeat-climate').addEventListener('change',repeatDateLimits);

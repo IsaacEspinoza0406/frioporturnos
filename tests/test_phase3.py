@@ -14,7 +14,7 @@ from unittest.mock import patch
 from frioporturnos import ClimateError, ClimateProfile, InputError, Size
 from frioporturnos.catalogs import load_catalog
 from frioporturnos.io import load_inputs
-from frioporturnos.optimization import (FinalistArchive, FitnessSettings, SearchContext, SearchParameters,
+from frioporturnos.optimization import (FinalistArchive, FitnessSettings, SearchCancelled, SearchContext, SearchParameters,
                                        compare_searches, design_identity, evaluate_genome, run_search)
 from frioporturnos.search_space import Genome, SearchSpace, crossover, mutate
 from frioporturnos.verify_search import verify_report
@@ -28,6 +28,26 @@ class Phase3Tests(unittest.TestCase):
         self.profile = ClimateProfile.load(ROOT / "examples" / "climate_fresh_synthetic.json")
         self.context = SearchContext(self.r, self.c, self.profile)
         self.params = SearchParameters(seed=7, population_size=6, budget=17, elite_count=1)
+
+    def test_progress_counts_each_evaluation_across_methods_and_seeds(self):
+        params = replace(self.params, budget=3)
+        samples = []
+        tracked = compare_searches(self.context, (7, 9), params,
+                                   progress=lambda method, count: samples.append((method, count)))
+        self.assertEqual(tracked, compare_searches(self.context, (7, 9), params))
+        self.assertEqual(samples, [(method, count) for method, start in [("genetic", 1), ("random", 4),
+                                                                        ("genetic", 7), ("random", 10)]
+                                   for count in range(start, start + 3)])
+
+    def test_cancel_stops_before_starting_another_evaluation(self):
+        events = []
+        with patch("frioporturnos.optimization.evaluate_genome", wraps=evaluate_genome) as evaluator:
+            with self.assertRaises(SearchCancelled):
+                run_search(self.context, parameters=self.params,
+                           progress=lambda method, count: events.append(count),
+                           cancelled=lambda: len(events) == 2)
+        self.assertEqual(events, [1, 2])
+        self.assertEqual(evaluator.call_count, 2)
 
     def check_genome(self, genome, space):
         self.assertEqual(len(genome.reals), 9 + len(space.package_ids))
