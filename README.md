@@ -23,22 +23,24 @@ En Windows usa `python` si tu instalación no reconoce `python3`. En macOS, si `
 
 El borrador se guarda en este navegador al editar la ronda. Tras recargar, usa **Restaurar borrador** para recuperarla; **Nueva ronda** permite descartarla. Cambiar de capital conserva los horarios locales y valida las fechas y la zona elegida. El borrador no incluye resultados ni se comparte entre navegadores o puertos.
 
-Las rondas web pueden durar hasta 24 horas y requieren cobertura horaria completa, incluida la muestra necesaria para interpolar. Las horas se introducen en la zona IANA de cada capital; las horas inexistentes por horario estacional se rechazan y las repetidas requieren seleccionar el desfase. La simulación usa instantes UTC y no extrapola ni rellena huecos. ERA5 es un reanálisis modelado, no una medición directa en la capital ni un pronóstico. Los perfiles se guardan fuera de Git en `.local-data/climates/`, con snapshots versionados y metadatos de fuente, cobertura y huella. Las demos guardadas mantienen los perfiles históricos anteriores; Suchiapa no se ofrece como capital para nuevas rondas. Descarga los informes que quieras conservar antes de reiniciar el servidor.
+Las rondas web pueden durar hasta 24 horas y requieren cobertura horaria completa, incluida la muestra necesaria para interpolar. Las horas se introducen en la zona IANA de cada capital; las horas inexistentes por horario estacional se rechazan y las repetidas requieren seleccionar el desfase. La simulación usa instantes UTC y no extrapola ni rellena huecos. ERA5 es un reanálisis modelado, no una medición directa en la capital ni un pronóstico. Los perfiles descargados se guardan fuera de Git en `.local-data/climates/`, con snapshots versionados y metadatos de fuente, cobertura y huella; el repositorio incluye además extractos horarios limitados de Toluca y Hermosillo para la comparación de 2025. Las demos guardadas mantienen los perfiles históricos anteriores; Suchiapa no se ofrece como capital para nuevas rondas. Descarga los informes que quieras conservar antes de reiniciar el servidor.
 
 ## Configuraciones para comparar
 
 En **Ejecutar → Configuraciones para comparar**, selecciona un par y una configuración. La interfaz explica el objetivo, qué cambia y qué observar. **Cargar en mi ronda** copia los datos en el editor para revisarlos, modificarlos y optimizarlos; solicita confirmación si hay una ronda o un borrador por reemplazar. El texto indica si la configuración fue modificada. Tras recargar, **Restaurar borrador** recupera la configuración y su referencia.
 
-Hay seis pares (horario, capacidad, prioridad, clima, temperatura y escala) y una prueba adicional de validación. Los pares emplean la misma semilla y presupuesto; el escenario de entrada inválida se rechaza antes de ejecutar, mientras que una búsqueda sin finalistas sí produce un diagnóstico. Los resultados dependen de los datos, las versiones de los perfiles y el presupuesto; no se promete optimalidad ni que toda modificación produzca otro ganador.
+Hay seis pares (horario, capacidad, prioridad, clima, temperatura y escala), un escenario de dos compartimentos, una prueba adicional de validación y el grupo `08 · Rendimiento algorítmico` con tres casos para demostrar recuperación térmica desde 0 % válidos, escala de 80 pedidos bi-nivel y frente de Pareto NSGA-II. Los casos de rendimiento proponen explorar esos comportamientos, pero sus cifras históricas no han sido verificadas de nuevo con el evaluador actual y no garantizan un resultado. Los pares emplean la misma semilla y presupuesto; el escenario de entrada inválida se rechaza antes de ejecutar, mientras que una búsqueda sin finalistas sí produce un diagnóstico. Los resultados dependen de los datos, las versiones de los perfiles y el presupuesto; no se promete optimalidad ni que toda modificación produzca otro ganador.
 
-Las configuraciones requieren perfiles locales de Aguascalientes, Toluca y Hermosillo para el 15 de abril de 2025. Los archivos están fuera de Git y no se descargan desde la interfaz. Si falta uno, la configuración puede cargarse para inspección, pero no ejecutarse hasta preparar el perfil; consulta la [guía del clima local](docs/clima-capitales-local.md). Los ejemplos heredados de Suchiapa permanecen separados.
+El par climático Toluca–Hermosillo del 15 de abril de 2025 funciona sin descarga previa gracias a los extractos incluidos en `data/climate/capitals/`. Otras configuraciones requieren perfiles descargados, como el de Aguascalientes; si falta alguno, pueden cargarse para inspección, pero no ejecutarse hasta prepararlo. Los perfiles descargados están fuera de Git y no se descargan desde la interfaz. Los extractos incluidos cubren únicamente del 14 al 16 de abril de 2025 en UTC; para otras fechas se necesita un perfil con cobertura suficiente. Una descarga local, si existe, tiene prioridad sobre el extracto incluido. Consulta la [guía del clima local](docs/clima-capitales-local.md). Los ejemplos heredados de Suchiapa permanecen separados.
 
 ## Casos de demostración
 
-- **A. Diseño inicial frente al optimizado:** compara el diseño inicial, que falla por calor, con uno optimizado válido para los mismos pedidos, horarios y clima histórico de Suchiapa.
-- **B. Tres diseños para una ronda:** explora tres finalistas distintos con el clima histórico de Suchiapa y semilla 41. Cada uno alcanza 82.35 % de completitud ponderada y entrega 4 de 6 pedidos.
+Los casos guardados son **resultados históricos**, generados con una versión anterior del evaluador. Al abrirlos, la interfaz informa si sus finalistas se reproducen con el evaluador actual; esta comprobación no repite la búsqueda ni reevalúa la referencia guardada. Si indica incompatibilidad, ejecuta una búsqueda nueva para mostrar resultados del modelo actual.
 
-Los resultados guardados están identificados; también puedes ejecutar nuevas búsquedas y descargar el JSON del resultado visible.
+- **A. Diseño inicial frente al optimizado:** compara los resultados guardados para los mismos pedidos, horarios y clima histórico de Suchiapa.
+- **B. Tres diseños para una ronda:** muestra finalistas históricos con el clima de Suchiapa y semilla 41. La completitud y las entregas guardadas no son una predicción del evaluador actual.
+
+Puedes ejecutar nuevas búsquedas y descargar el JSON del resultado visible.
 
 La simulación térmica, los parámetros de materiales y los costos son académicos; no constituyen una certificación física.
 
@@ -46,6 +48,8 @@ La simulación térmica, los parámetros de materiales y los costos son académi
 
 - [Modelo térmico](docs/Modelo_Termico.md)
 - [Búsqueda y función de aptitud](docs/Busqueda.md)
+- [Guion de demostración y alternativas](docs/guion-demo-mejoras.md)
+- [Casos de rendimiento algorítmico](docs/casos-rendimiento-algoritmico.md)
 - [Especificación de la configuración web](docs/superpowers/specs/2026-11-29-configuracion-web-local-design.md)
 - [Perfiles climáticos horarios de capitales](docs/clima-capitales-local.md)
 

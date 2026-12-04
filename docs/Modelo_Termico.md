@@ -122,6 +122,13 @@ por compartimento. Se aplica una apertura por compartimento involucrado, aunque
 salgan varios paquetes por esa puerta. Si ambos contienen entregas, hay dos
 aperturas. Un pendiente por horario, masa o espacio no crea eventos.
 
+La asignación previa prefiere C1 para la primera mitad de paradas y C2 para
+las restantes, con alternativa al otro compartimento cuando no cabe; consulta
+[la heurística de acomodo](Busqueda.md#acomodo-geométrico-y-compartimentos).
+Esta regla no garantiza menos aperturas ni una mejora térmica. El refrigerante
+se idealiza como rígido o apoyado en una bandeja portante: no se simula la
+resistencia estructural ni el comportamiento durante el movimiento.
+
 Para no alterar el reloj fijo de la ronda, la apertura es un pulso térmico en la
 hora prevista, usando la duración indicada por la parada y `h_open = 8 W/(m² K)`:
 

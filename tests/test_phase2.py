@@ -229,7 +229,10 @@ class Phase2Tests(unittest.TestCase):
     def test_opening_affects_departing_and_remaining_packages(self):
         p = self.r.packages[0]
         later = replace(p, id="LATER", stop_id="B", window_end=self.r.end)
-        r = replace(self.r, packages=(p, later))
+        # Con tres paradas, A y B prefieren C1; C permite probar que el
+        # pedido tardío sufre ambas aperturas de su propio compartimento.
+        stops = self.r.stops + (replace(self.r.stops[-1], id="C"),)
+        r = replace(self.r, stops=stops, packages=(p, later))
         c = replace(self.c, preferences={p.id: 1, later.id: 0})
         result = self.run_case(40, r=r, c=c)
         later_openings = [s for s in result["temperature_series"][later.id] if s["phase"] == "opening"]

@@ -208,3 +208,33 @@ La población de la siguiente generación $P_{t+1}$ se llena frente por frente. 
 Los finalistas se deduplican por configuración y acomodo con valores numéricos redondeados a seis decimales en las unidades de entrada; la firma ignora las claves de preferencia, pero distingue material y posiciones. Esta resolución es una convención de visualización, no una tolerancia mecánica certificada. El identificador exacto original se conserva para trazabilidad. El conteo de diseños distintos del registro sigue usando identidad exacta y puede diferir de la cantidad de alternativas mostradas.
 
 Para una comprobación más fuerte, el verificador CLI acepta `--replay`: vuelve a ejecutar cada búsqueda con la semilla y parámetros registrados y compara registros, historia y finalistas, además de reevaluar estos últimos. Consume de nuevo el presupuesto de cada método, no es prueba de realidad física y requiere la misma versión del programa, insumos y entorno numérico. Los informes antiguos o generados con otra versión pueden no reproducirse; sin `--replay` se comprueban finalistas y consistencia estructural disponible, no toda la evolución.
+
+## Acomodo geométrico y compartimentos
+
+Los pedidos se procesan por sus claves de preferencia; la primera mitad de las
+paradas (redondeada hacia arriba) prefiere C1 y el resto C2. Si un pedido no
+cabe en su compartimento preferido, se intenta el otro. Con una sola parada se
+prefiere C1. La regla es heurística: no garantiza minimizar aperturas ni mejorar
+la temperatura. La capacidad, masa y horario siguen siendo restricciones.
+
+La heurística determinista explora puntos candidatos ordenados por altura, X e Y;
+no es un empacador exhaustivo ni garantiza carga máxima. Se requiere apoyo
+geométrico de la base completa (tolerancia absoluta de altura y tolerancia
+relativa de fracción de área `1e-8`) en piso o en la
+unión de superficies coplanares inferiores. El refrigerante se idealiza como
+bloque rígido portante o con bandeja portante: esto es una hipótesis de la
+simulación, **no** una validación de resistencia del refrigerante o de una
+bandeja. No se calculan esfuerzos, vibración ni estabilidad durante el viaje.
+
+### Medición local de referencia
+
+`python3.11 scripts/benchmark_acomodo.py` compara el evaluador del commit
+`0324a4c` con el actual usando el escenario sintético, tres repeticiones y la
+mediana. En una medición local en macOS arm64 con Python 3.11.15, sin
+aislación de otros procesos, con 80 pedidos y límite 1000 kg, ambos cargaron
+80: 0.791 s antes frente a 0.119 s después. Con límite de 110 kg cargaron 21:
+0.00665 s antes frente a 0.00601 s después. Con 4 pedidos cargaron 4: 0.00037 s
+antes frente a 0.00071 s después. Los tiempos varían con equipo y carga; la
+implementación nueva aplica restricciones de soporte que la anterior no tenía,
+por lo que no son algoritmos semánticamente equivalentes. Esta muestra no
+representa todos los tamaños, geometrías ni comportamientos térmicos.

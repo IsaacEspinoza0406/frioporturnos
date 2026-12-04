@@ -20,7 +20,7 @@ function climateDate(t,meta=climateMeta()){
  return meta.time_basis==='utc'?climateLocalParts(t,meta.timezone).slice(0,10):t.slice(0,10);
 }
 function localDateFromUtc(t,zone){return climateLocalParts(t,zone).slice(0,16).replace(' ','T');}
-const palette=['#a5a5a5','#d1d1d1','#777777','#eeeeee','#999999','#bcbcbc'];
+let layoutViewer=null, viewerStart=0, viewerTime=0;
 let options, view, run, runs=[], design, selection='0', busy=false, jobId=null;
 let panel='editor', jobOrigin='preset', customReady=false, climateStudy=null;
 let jobPanel, cancelling=false;
@@ -300,6 +300,7 @@ function showView(data,pair=null){
  let index=runs.findIndex(r=>r.method===data.default_method&&r.parameters.seed===data.default_seed);if(index<0)index=0;
  $('origin').textContent=data.origin==='saved'?'Demostración guardada':'Simulación nueva';
  $('view-title').textContent=data.label;
+ const provenance=$('saved-provenance'),labels={finalists_reproduced:'finalistas reevaluados',historical_incompatible:'resultado histórico incompatible',unverified:'resultado histórico sin verificar'};provenance.hidden=!data.saved_provenance;provenance.textContent=data.saved_provenance?`Resultado guardado · ${labels[data.saved_provenance.status]||'estado de verificación desconocido'}: ${data.saved_provenance.detail} La búsqueda y la referencia guardadas no se reproducen automáticamente.`:'';
  const meta=data.inputs?.climate_profile||runs[0].climate_profile||runs[0].finalists?.[0]?.evaluation?.climate_profile||{},s=data.scenario;
  $('view-context').textContent=`${s.locality} · ${s.departure.replace('T',' ')} → ${s.end.replace('T',' ')} · ${meta.nature==='synthetic'?'clima sintético':'clima histórico'}. Estimaciones del modelo.`;
  $('run-filter').hidden=runs.length<2;
@@ -397,6 +398,7 @@ function selectDesign(){
  $('metrics').innerHTML=[['Estado del diseño',e.design_valid?'Válido':'Inválido'],['Pedidos que cumplen',`${e.completed_count} de ${e.requested_count}`],['Pedidos pendientes',e.pending.length],['Costo estimado',num(e.accounting.cost_mxn)+' MXN'],['Masa al salir',num(e.loaded_mass_kg,2)+' kg']].map(([label,value])=>`<div class="metric"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('');
  $('design-description').innerHTML=`<div class="config-grid"><p><strong>Exterior L × W × H:</strong> ${[c.exterior.length,c.exterior.width,c.exterior.height].map(v=>num(v,3)).join(' × ')} cm</p><p><strong>Costo académico:</strong> ${num(e.accounting.cost_mxn)} MXN</p><p><strong>Materiales cuerpo / puerta 1 / puerta 2:</strong> ${[c.body_material,c.door1_material,c.door2_material].map(esc).join(' / ')}</p><p><strong>Espesores cuerpo / puertas / divisor:</strong> ${[c.body_mm,c.door1_mm,c.door2_mm,c.divider_mm].map(v=>num(v,3)).join(' / ')} mm</p><p><strong>Divisor:</strong> ${num(c.divider_fraction,6)} (${num(100*c.divider_fraction)} % del largo útil para C1)</p><p><strong>Refrigerante C1 / C2:</strong> ${c.coolant.map(r=>num(r.mass_kg,4)).join(' / ')} kg</p></div><p class="muted">Cumplimiento según prioridad: ${num(e.thermal_weighted_completeness_pct)} %. Pedidos que cumplen (porcentaje simple): ${num(100*e.completed_count/e.requested_count)} %. Cobertura preliminar: ${num(e.preliminary_weighted_coverage_pct)} %. Masa de paquetes: ${num(e.loaded.reduce((s,p)=>s+p.mass_kg,0),3)} kg; la masa total incluye contenedor y refrigerante. ${esc(selection==='reference'?view.reference_note:'Dimensiones sin redondeo ni reparación posterior disponibles en el JSON.')}</p>`;
  const bases=[...new Set(e.loaded.map(p=>p.origin_cm[2]))].sort((a,b)=>a-b);
+ configureViewerTime(e);
  setOptions('layer-selector',[['all','Todos los niveles'],...bases.map((z,i)=>[i,`Nivel ${i+1} · ${num(z,3)} cm`])],'all');
  setOptions('package-selector',e.loaded.map(p=>[p.id,`${p.id} · compartimento ${p.compartment}`]));
  $('pending').innerHTML=e.pending.length?table(['Pedido','Prioridad','Motivo'],e.pending.map(p=>[esc(p.id),esc(p.priority),esc(p.reason)])):'<p>Sin pedidos pendientes.</p>';
@@ -437,17 +439,58 @@ function renderIsometric(e,packages){
  const objects=[...e.coolant_reservations.map(p=>({...p,coolant:true})),...packages.map(p=>({...p,coolant:false}))];
  objects.sort((a,b)=>(a.compartment===1?x1:x2)+a.origin_cm[0]+a.origin_cm[1]+a.origin_cm[2] - ((b.compartment===1?x1:x2)+b.origin_cm[0]+b.origin_cm[1]+b.origin_cm[2]));
  for(const p of objects){const [ox,oy,oz]=p.origin_cm,[l,w,h]=p.size_cm,x=(p.compartment===1?x1:x2)+ox,y=b+oy,z=b+oz;
-  const color=p.coolant?'#777':palette[e.loaded.findIndex(q=>q.id===p.id)%palette.length];
+  const color=p.coolant?'#779db6':layoutColor(e,p);
   isoBox(svg,x,y,z,l,w,h,color,`${p.coolant?'Refrigerante':p.id} · C${p.compartment} · origen ${p.origin_cm.map(v=>num(v,2)).join(', ')} cm · medidas ${p.size_cm.map(v=>num(v,2)).join(' × ')} cm`,p.coolant);
   if(!p.coolant&&l>=18&&w>=12){const [tx,ty]=isoPoint(x+l/2,y+w/2,z+h);svg.append(svgNode('text',{x:tx,y:ty,'text-anchor':'middle','dominant-baseline':'central',fill:'#111','font-size':Math.min(3.5,l/5,w/3),'font-family':'monospace'},p.id));}
  }
  for(const [x,label] of [[0,'PUERTA 1'],[L,'PUERTA 2']]){const [px,py]=isoPoint(x,W/2,0);svg.append(svgNode('text',{x:px,y:py+9,fill:'#eeeeea','font-size':3.5,'font-family':'monospace','text-anchor':'middle'},label));}
+}
+function configureViewerTime(e){
+ const ref=e.round_reference||view.scenario,start=FrioViewer3D.clockValue(ref.departure),end=FrioViewer3D.clockValue(ref.end);
+ viewerStart=Number.isFinite(start)?start:0;viewerTime=viewerStart;
+ const slider=$('viewer-time');slider.min=0;slider.max=Math.max(0,Math.ceil((end-viewerStart)/1000))||0;slider.value=0;slider.disabled=!Number.isFinite(start)||!Number.isFinite(end)||end<start;
+}
+function layoutColor(e,p){return FrioViewer3D.describe(e,view.scenario,p,$('layout-color').value,viewerTime).color;}
+function renderLegend(e){
+ const target=$('layout-legend');target.replaceChildren(document.createTextNode('Leyenda: '));
+ for(const item of FrioViewer3D.legend(e,view.scenario,$('layout-color').value)){
+  const swatch=document.createElement('span');swatch.className='legend-swatch';swatch.style.backgroundColor=item.color;swatch.setAttribute('aria-hidden','true');target.append(swatch,document.createTextNode(item.label+' '));
+ }
+}
+function updateViewerDetails(id){
+ const p=design.loaded.find(p=>p.id===id);if(!p)return;
+ const d=FrioViewer3D.describe(design,view.scenario,p,$('layout-color').value,viewerTime);
+ $('viewer-selected').textContent=`${p.id} · C${p.compartment} · parada ${d.stop} · prioridad ${p.priority} · origen ${p.origin_cm.map(v=>num(v,2)).join(', ')} cm · temperatura ${d.temp==null?'sin dato':num(d.temp,2)+' °C'}${d.min==null||d.max==null?'':` · rango [${num(d.min,1)}, ${num(d.max,1)}] °C`}.`;
+}
+function renderViewer(e,packages){
+ const slider=$('viewer-time');viewerTime=viewerStart+Number(slider.value)*1000;
+ const iso=new Date(viewerTime).toISOString(),meta=e.climate_profile||climateMeta();
+ $('viewer-clock').textContent=meta.time_basis==='utc'?climateLocalParts(iso,meta.timezone):iso.replace('T',' ').slice(0,19);
+ const previous=(e.events||[]).filter(ev=>FrioViewer3D.clockValue(ev.time)<=viewerTime).sort((a,b)=>FrioViewer3D.clockValue(a.time)-FrioViewer3D.clockValue(b.time));
+ const latest=previous.at(-1),at=latest&&FrioViewer3D.clockValue(latest.time);
+ const simultaneous=latest?previous.filter(ev=>FrioViewer3D.clockValue(ev.time)===at):[];
+ $('viewer-event').textContent=latest?`Último evento · ${climateClock(latest.time,meta)}: ${simultaneous.map(ev=>ev.type==='opening'?`apertura C${ev.compartment} (${ev.duration_seconds} s)`:`entrega ${ev.package_id}`).join(' · ')}.`:'Antes de la primera apertura o entrega.';
+ try{
+  if(!layoutViewer){layoutViewer=new FrioViewer3D.Viewer($('viewer3d'),id=>{$('package-selector').value=id;renderThermal();updateViewerDetails(id);});layoutViewer.update(e,view.scenario,$('layout-color').value,viewerTime,packages);layoutViewer.reset();}
+  else {layoutViewer.update(e,view.scenario,$('layout-color').value,viewerTime,packages);layoutViewer.resize();}
+  updateViewerDetails($('package-selector').value);
+  return true;
+ }catch(err){layoutViewer?.dispose();layoutViewer=null;$('viewer3d').hidden=true;$('viewer-controls').hidden=true;$('layout').hidden=false;renderIsometric(e,packages);$('layout-caption').textContent=`Vista 3D no disponible (${err.message}). Se muestra la perspectiva isométrica; también puedes usar el plano superior.`;return false;}
+}
+function disposeLayoutViewer(){
+ if(layoutViewer){layoutViewer.dispose();layoutViewer=null;}
 }
 function renderLayout(){
  const e=design,c=e.candidate,L=c.exterior.length,W=c.exterior.width,b=c.body_mm/10,d=c.divider_mm/10,t1=c.door1_mm/10,t2=c.door2_mm/10;
  const s=e.interiors_cm,x1=t1,xd=x1+s[0].length,x2=xd+d;
  const bases=[...new Set(e.loaded.map(p=>p.origin_cm[2]))].sort((a,b)=>a-b), layer=$('layer-selector').value;
  const packages=e.loaded.filter(p=>layer==='all'||p.origin_cm[2]===bases[Number(layer)]).sort((a,b)=>a.origin_cm[2]-b.origin_cm[2]);
+ const is3d=$('layout-view').value==='3d';if(!is3d)disposeLayoutViewer();$('viewer3d').hidden=!is3d;$('viewer-controls').hidden=!is3d;$('layout').hidden=is3d;
+ renderLegend(e);
+ if(is3d){
+  if(renderViewer(e,packages))$('layout-caption').textContent='Geometría simulada: los pedidos entregados se ocultan en el momento de su evento, sin recalcular el soporte de la carga restante. El color térmico usa la última muestra disponible y no certifica el estado real.';
+  $('placements').innerHTML=table(['Pedido','C','Origen X, Y, Z (cm)','Dimensiones orientadas L, W, H (cm)'],e.loaded.map(p=>[esc(p.id),esc(p.compartment),p.origin_cm.map(v=>num(v,3)).join(', '),p.size_cm.map(v=>num(v,3)).join(' × ')]));updateDownload();return;
+ }
  if($('layout-view').value==='isometric'){
   renderIsometric(e,packages);
   $('layout-caption').textContent=`${packages.length} de ${e.loaded.length} pedidos en este nivel. Paredes recortadas para ver el interior; algunas piezas pueden quedar ocultas por la perspectiva. Consulta el plano superior y las coordenadas para inspección precisa.`;
@@ -467,8 +510,8 @@ function renderLayout(){
  });
  for(const p of e.coolant_reservations){const x=(p.compartment===1?x1:x2)+p.origin_cm[0],y=b+p.origin_cm[1];
   svg.append(svgNode('rect',{x,y,width:p.size_cm[0],height:p.size_cm[1],fill:'#d0d0d0','fill-opacity':.6,stroke:'#eeeeee','stroke-dasharray':'2 1','stroke-width':.3}));}
- for(const p of packages){const index=e.loaded.findIndex(item=>item.id===p.id),x=(p.compartment===1?x1:x2)+p.origin_cm[0],y=b+p.origin_cm[1];
-   const rect=svgNode('rect',{x,y,width:p.size_cm[0],height:p.size_cm[1],fill:palette[index%palette.length],'fill-opacity':.72,stroke:'#262626','stroke-width':.5});
+ for(const p of packages){const x=(p.compartment===1?x1:x2)+p.origin_cm[0],y=b+p.origin_cm[1];
+   const rect=svgNode('rect',{x,y,width:p.size_cm[0],height:p.size_cm[1],fill:layoutColor(e,p),'fill-opacity':.72,stroke:'#262626','stroke-width':.5});
    rect.append(svgNode('title',{},`${p.id} · C${p.compartment} · origen ${p.origin_cm.map(v=>num(v,3)).join(', ')} cm · tamaño ${p.size_cm.map(v=>num(v,3)).join(' × ')} cm`));svg.append(rect);
    svg.append(svgNode('text',{x:x+1,y:y+4,class:'layout-id'},p.id));svg.append(svgNode('text',{x:x+1,y:y+8,class:'layout-id'},`Z ${num(p.origin_cm[2],2)}`));
  }
@@ -583,7 +626,8 @@ async function init(){try{
  $('scenario').addEventListener('change',scenarioChanged);$('climate').addEventListener('change',inputContext);
  $('run-form').addEventListener('submit',e=>{e.preventDefault();execute('genetic');});$('compare-button').addEventListener('click',()=>execute('compare'));
  $('run-selector').addEventListener('change',selectRun);$('design-selector').addEventListener('change',selectDesign);
- $('layer-selector').addEventListener('change',renderLayout);$('layout-view').addEventListener('change',renderLayout);$('package-selector').addEventListener('change',renderThermal);
+ $('layer-selector').addEventListener('change',renderLayout);$('layout-view').addEventListener('change',renderLayout);$('package-selector').addEventListener('change',()=>{renderThermal();if(design)updateViewerDetails($('package-selector').value);});
+ $('layout-color').addEventListener('change',renderLayout);$('viewer-time').addEventListener('input',renderLayout);$('viewer-reset').addEventListener('click',()=>layoutViewer?.reset());
  try{
   roundEditor.init(options,await api('/api/catalog'),request=>startJob(request,'custom'));
   customReady=true;

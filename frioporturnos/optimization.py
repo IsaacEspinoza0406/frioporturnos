@@ -637,6 +637,25 @@ def _produce_enhanced_child(
     return child
 
 
+def _nsga2_truncate_front(
+    population: Sequence[Trial],
+    front: Sequence[int],
+    crowding: dict[int, float],
+    needed: int,
+) -> list[int]:
+    """Keep larger crowding and, on ties, valid higher fitness and earlier evaluations."""
+    return sorted(
+        front,
+        key=lambda idx: (
+            crowding.get(idx, 0.0),
+            population[idx].fitness is not None,
+            float(population[idx].fitness) if population[idx].fitness is not None else 0.0,
+            -population[idx].evaluation,
+        ),
+        reverse=True,
+    )[:needed]
+
+
 def _nsga2_tournament_index(
     candidate_indices: Sequence[int],
     population: Sequence[Trial],
@@ -870,17 +889,8 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
                     for idx in front:
                         next_population.append(combined[idx])
                 else:
-                    sorted_front = sorted(
-                        front,
-                        key=lambda idx: (
-                            combined_crowding.get(idx, 0.0),
-                            -float(combined[idx].fitness or 0.0),
-                            -combined[idx].evaluation,
-                        ),
-                        reverse=True,
-                    )
                     needed = target_size - len(next_population)
-                    for idx in sorted_front[:needed]:
+                    for idx in _nsga2_truncate_front(combined, front, combined_crowding, needed):
                         next_population.append(combined[idx])
                     break
 

@@ -179,8 +179,8 @@ class CustomHTTPTests(unittest.TestCase):
     def test_prepared_catalog_is_available_without_any_climate_download(self):
         status, data = self.request("/api/options")
         self.assertEqual(status, 200)
-        self.assertEqual(len(data["prepared_scenarios"]), 14)
-        self.assertEqual(len({item["id"] for item in data["prepared_scenarios"]}), 14)
+        self.assertEqual(len(data["prepared_scenarios"]), 17)
+        self.assertEqual(len({item["id"] for item in data["prepared_scenarios"]}), 17)
         for item in data["prepared_scenarios"]:
             self.assertTrue(item["objective"])
             self.assertIn(item["request"]["climate"], [c["id"] for c in data["custom_climates"]])
@@ -233,7 +233,7 @@ class CustomHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(len(options["custom_climates"]), 32)
         self.assertEqual({entry["id"] for entry in options["custom_climates"] if entry["downloaded"]},
-                         {"mx-01", "mx-05"})
+                         {"mx-01", "mx-05", "mx-15", "mx-26"})
         self.assertFalse(any(entry["id"] in {"tuxtla", "suchiapa"} for entry in options["custom_climates"]))
         self.assertTrue(all(entry["period_start"].endswith("Z") for entry in options["custom_climates"]
                             if entry["downloaded"]))

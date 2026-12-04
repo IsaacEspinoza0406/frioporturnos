@@ -25,6 +25,7 @@ CUSTOM_CLIMATES = {
     "tuxtla": ("Tuxtla Gutiérrez · histórico ERA5 2025", ROOT / "data/climate/tuxtla_2025.json"),
 }
 CLIMATE_STORE = ROOT / ".local-data" / "climates"
+BUNDLED_CLIMATE_STORE = ROOT / "data" / "climate" / "capitals"
 CAPITAL_CLIMATES = {f"mx-{item['key']}": item for item in CAPITALS}
 CUSTOM_LIMITS = {"max_packages": 120, "max_stops": 96, "max_hours": 24, "max_id_length": 64}
 CUSTOM_REQUEST_FIELDS = {"round", "climate", "refrigerant", "fitness", "seed", "population", "budget", "action"}
@@ -200,13 +201,31 @@ def _template(round_, catalog):
 def _load_climate(climate_id):
     # SearchContext toma una copia; los snapshots publicados son inmutables.
     if climate_id in CAPITAL_CLIMATES:
-        data = load_current(CLIMATE_STORE, CAPITAL_CLIMATES[climate_id]["key"])
+        key = CAPITAL_CLIMATES[climate_id]["key"]
+        # No ocultar una descarga corrupta: el respaldo solo aplica si falta
+        # por completo el puntero local, no si existe y falla su validación.
+        store = CLIMATE_STORE if (CLIMATE_STORE / key / "current.json").exists() else BUNDLED_CLIMATE_STORE
+        data = load_current(store, key)
         return ClimateProfile(data)
     return ClimateProfile.load(CUSTOM_CLIMATES[climate_id][1])
 
 
+def custom_capital_inventory():
+    """Incluye extractos versionados cuando no existe un perfil local descargado."""
+    local = capital_inventory(CLIMATE_STORE)
+    bundled = {item["key"]: item for item in capital_inventory(BUNDLED_CLIMATE_STORE)}
+    for item in local:
+        key = item["key"]
+        if not (CLIMATE_STORE / key / "current.json").exists() and bundled[key]["downloaded"]:
+            item.update(bundled[key])
+            item["source_kind"] = "bundled"
+        elif item["downloaded"]:
+            item["source_kind"] = "downloaded"
+    return local
+
+
 def custom_options():
-    current = {item["key"]: item for item in capital_inventory(CLIMATE_STORE)}
+    current = {item["key"]: item for item in custom_capital_inventory()}
     options = []
     for key, city in CAPITAL_CLIMATES.items():
         record = current[city["key"]]
@@ -221,7 +240,8 @@ def custom_options():
                         "timezone": city["timezone"], "downloaded": record["downloaded"],
                         "period_start": period_start,
                         "period_end": record.get("coverage_end_utc"),
-                        "source": "Open-Meteo · ERA5"})
+                        "source": "Open-Meteo · ERA5",
+                        "source_kind": record.get("source_kind")})
     return options
 
 

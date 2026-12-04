@@ -15,8 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from .scenario_catalog import scenario_list
 from .climate import ClimateProfile
-from .climate_profiles import inventory as capital_inventory
-from .custom_scenarios import (CUSTOM_LIMITS, WEB_CATALOG_VERSION, CustomInputError,
+from .custom_scenarios import (CUSTOM_LIMITS, WEB_CATALOG_VERSION, CustomInputError, custom_capital_inventory,
                                build_custom_context, custom_catalog, custom_options, repeat_request, round_view)
 from .evaluation import InputError, InvalidDesign
 from .optimization import ALGORITHM_VARIANTS, SearchCancelled, SearchParameters, compare_searches, run_search
@@ -118,6 +117,8 @@ def saved_view(key):
         raise InputError("Los insumos cambiaron: el informe guardado no corresponde al escenario actual")
     reference = read_json(ROOT / "results" / item["reference"]) if item["reference"] else None
     view = make_view(report, item["scenario"], item["climate"], reference, "saved", item["label"], item["seed"])
+    from .report_provenance import classify_saved_report
+    view["saved_provenance"] = classify_saved_report(report, context)
     view["saved_file"] = item["report"]
     return view
 
@@ -402,6 +403,9 @@ class Handler(BaseHTTPRequestHandler):
             path = urlsplit(self.path).path
             static_files = {"/": ("index.html", "text/html; charset=utf-8"),
                             "/app.js": ("app.js", "application/javascript; charset=utf-8"),
+                            "/viewer3d.js": ("viewer3d.js", "application/javascript; charset=utf-8"),
+                            "/vendor/three.min.js": ("vendor/three.min.js", "application/javascript; charset=utf-8"),
+                            "/vendor/OrbitControls.js": ("vendor/OrbitControls.js", "application/javascript; charset=utf-8"),
                             "/round-draft.js": ("round-draft.js", "application/javascript; charset=utf-8"),
                             "/scenario-loader.js": ("scenario-loader.js", "application/javascript; charset=utf-8"),
                             "/editor.js": ("editor.js", "application/javascript; charset=utf-8"),
@@ -414,7 +418,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/catalog":
                 return self.json(custom_catalog())
             if path == "/api/climates":
-                return self.json({"profiles": capital_inventory(CLIMATE_STORE)})
+                return self.json({"profiles": custom_capital_inventory()})
             if path.startswith("/api/saved/"):
                 return self.json(self.server.service.downloadable(saved_view(path.rsplit("/", 1)[1])))
             if path.startswith("/api/download/"):

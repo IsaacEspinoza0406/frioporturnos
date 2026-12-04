@@ -4,6 +4,12 @@
 
 En **Ronda**, selecciona una capital. La aplicación usa únicamente perfiles guardados en este equipo; desde la web no se descargan ni actualizan. Las capitales sin perfil preparado se identifican como no disponibles para simular.
 
+El repositorio incluye extractos históricos horarios de **Toluca de Lerdo y Hermosillo**, bajo `data/climate/capitals/`, para ejecutar sin internet el par «04 · Clima» del 15 de abril de 2025. Cada extracto cubre desde el 14 de abril a las 00:00 hasta el 16 de abril a las 23:00 UTC; se comprueba que la ronda completa y la muestra necesaria para interpolar estén dentro de esa cobertura. Para otras fechas o capitales puede ser necesario descargar un perfil adicional.
+
+En los extractos incluidos, las temperaturas a las 10:00, 11:00 y 12:00 **hora local de cada capital** del 15 de abril de 2025 son, respectivamente, 20.1, 22.6 y 24.1 °C para Toluca, y 30.6, 33.2 y 34.6 °C para Hermosillo. No son mediciones de estación y la diferencia climática no garantiza un cambio de diseño o de ganador. El par conserva los mismos horarios locales, carga, ruta y parámetros; las zonas horarias son distintas, por lo que no representa los mismos instantes UTC.
+
+Si existe un puntero de descarga local para una capital, ese perfil tiene prioridad sobre el extracto incluido, incluso si su periodo o sus valores difieren. Si el puntero o su snapshot son inválidos, se informa el error y **no** se sustituye silenciosamente por el incluido. Reinicia el servidor al cambiar perfiles para evitar una versión previa en memoria.
+
 Para habilitar una capital en una instalación nueva, o actualizarla fuera de la aplicación, ejecuta desde la raíz del proyecto:
 
 ```sh
@@ -19,7 +25,9 @@ Se solicita `temperature_2m` en °C al endpoint histórico de Open-Meteo con el 
 
 Cada capital se descarga desde `2020-01-01` hasta la última fecha UTC completa encontrada para esa capital. Se verifican el modelo/unidades, el punto de cuadrícula devuelto, secuencia horaria ordenada, duplicados, valores nulos y cobertura integral. Un perfil incompleto no reemplaza el vigente. La API no promete ausencia de revisiones: futuras actualizaciones pueden publicar otra versión.
 
-Los archivos están bajo `.local-data/climates/<clave-interna>/`: `current.json` apunta a un snapshot inmutable cuyo nombre es su huella SHA-256. La clave es un identificador interno de catálogo, no una clave oficial de INEGI. Las actualizaciones guardan primero el snapshot y sustituyen el puntero de forma atómica. Esta carpeta se excluye de Git; el tamaño de las series no debe agregarse al repositorio.
+Los archivos descargados están bajo `.local-data/climates/<clave-interna>/`: `current.json` apunta a un snapshot inmutable cuyo nombre es su huella SHA-256. La clave es un identificador interno de catálogo, no una clave oficial de INEGI. Las actualizaciones guardan primero el snapshot y sustituyen el puntero de forma atómica. Esta carpeta se excluye de Git; el tamaño de las series completas no debe agregarse al repositorio.
+
+Los extractos incluidos usan el mismo formato de puntero y snapshot verificado y conservan las muestras originales, la solicitud y fecha de recuperación. Su metadato `derived_from_sha256` identifica el snapshot completo de origen, mientras que `content_sha256` identifica el extracto. Fueron obtenidos de Open-Meteo Historical Weather API con el modelo ERA5, bajo la atribución indicada abajo.
 
 ## Tiempo e informes
 

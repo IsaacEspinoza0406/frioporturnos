@@ -18,6 +18,7 @@ from frioporturnos.optimize import load_context
 from frioporturnos.search_space import SearchSpace, crossover, mutate
 from frioporturnos.thermal import ThermalSettings
 from frioporturnos.verify_search import verify_report
+from frioporturnos.report_provenance import classify_saved_report
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,22 +55,26 @@ class CustomCoreTests(unittest.TestCase):
         self.assertEqual(set(space.body_choices), set(self.catalog["materials"]))
         self.assertEqual(space.body_choices, space.door_choices)
 
-    def test_legacy_reports_remain_exactly_auditable(self):
+    def test_legacy_reports_are_classified_against_current_evaluator(self):
         cases = (
             ("search_original_historical.json", "thermal.json",
-             ROOT / "data" / "climate" / "suchiapa_2025.json", 3),
+             ROOT / "data" / "climate" / "suchiapa_2025.json", "finalists_reproduced", 3),
             ("search_compare_historical.json", "search_demo.json",
-             ROOT / "data" / "climate" / "suchiapa_2025.json", 18),
+             ROOT / "data" / "climate" / "suchiapa_2025.json", "historical_incompatible", 0),
             ("search_compare_synthetic.json", "search_demo.json",
-             EXAMPLES / "climate_warm_synthetic.json", 18),
+             EXAMPLES / "climate_warm_synthetic.json", "historical_incompatible", 0),
         )
-        for report_name, input_name, climate, count in cases:
+        for report_name, input_name, climate, status, count in cases:
             with self.subTest(report=report_name):
                 report = json.loads((ROOT / "results" / report_name).read_text(encoding="utf-8"))
                 context = load_context(EXAMPLES / input_name, climate)
-                result = verify_report(report, context)
-                self.assertTrue(result["all_verified"])
-                self.assertEqual(count, result["verification_evaluations"])
+                result = classify_saved_report(report, context)
+                self.assertEqual(result["status"], status)
+                self.assertEqual(result["verified_finalists"], count)
+                self.assertFalse(result["search_replayed"])
+                if status == "historical_incompatible":
+                    with self.assertRaises(InputError):
+                        verify_report(report, context)
 
     def test_repair_does_not_overshoot_fractional_coolant_limit(self):
         space = self.space(10.1)
