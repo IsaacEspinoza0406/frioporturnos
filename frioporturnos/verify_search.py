@@ -4,11 +4,14 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from .evaluation import InputError, InvalidDesign
-from .optimization import FinalistArchive, Trial, SearchParameters, evaluate_genome, run_search
+from .optimization import (FinalistArchive, Trial, SearchParameters, comparison_summary_row,
+                           evaluate_genome, run_search)
 from .optimize import load_context
 from .search_space import Genome
+from .thermal import IntegrationError
 
 
 def verify_report(report, context):
@@ -57,12 +60,22 @@ def _verify_recorded_search(report, request, *, context=None):
         if ((params["seed"], params["population_size"], params["budget"]) !=
                 (request["seed"], request["population"], budget) or
                 params.get("algorithm_variant", "classic") != request.get("algorithm_variant", "classic") or
+                params.get("packing_policy", "preference_genes") != request.get("packing_policy", "preference_genes") or
                 run["evaluations_performed"] != budget or len(log) != budget or
                 any(row["evaluation"] != i for i, row in enumerate(log, 1))):
             raise InputError("El registro no coincide con las evaluaciones solicitadas")
         valid = [row for row in log if row["valid"]]
-        if run["valid_evaluations"] != len(valid) or run["invalid_evaluations"] != budget - len(valid):
-            raise InputError("Conteos de evaluaciones válidas e inválidas inconsistentes")
+        modern = run.get("schema_version") == 2
+        unevaluated = sum(row.get("evaluation_status") == "not_evaluated" for row in log)
+        if (run["valid_evaluations"] != len(valid) or
+                run["invalid_evaluations"] != budget - len(valid) - unevaluated or
+                modern and (run.get("not_evaluated") != unevaluated or any(
+                    row.get("evaluation_status") not in ("valid", "invalid", "not_evaluated") or
+                    row["valid"] != (row["evaluation_status"] == "valid") or
+                    (row["evaluation_status"] == "not_evaluated") !=
+                    any(c["type"] == "integration_not_evaluated" for c in row["constraints"])
+                    for row in log))):
+            raise InputError("Conteos de evaluaciones válidas, inválidas o no evaluadas inconsistentes")
         variant = params.get("algorithm_variant", "classic")
         if variant in ("enhanced", "nsga2") and context is None:
             raise InputError(f"Se requiere contexto de búsqueda para verificar la variante {variant}")
@@ -99,6 +112,21 @@ def _verify_recorded_search(report, request, *, context=None):
             )
         expected = archive.items
         finalists = run["finalists"]
+        if modern:
+            attempts = run["finalist_materialization"]
+            if (run["trace_reevaluations"] != len(expected) or
+                    [a.get("evaluation") for a in attempts] != [e.evaluation for e in expected] or
+                    any(type(a.get("reproduced")) is not bool for a in attempts)):
+                raise InputError("Reevaluaciones de traza inconsistentes")
+            expected = [e for e, a in zip(expected, attempts) if a["reproduced"]]
+            best = expected[0] if expected else None
+            representative = ({"kind": "pareto" if variant == "nsga2" else "fitness",
+                               "design_id": best.identity, "fitness": best.fitness} if best else None)
+            display = "complete" if len(expected) == 3 else "partial" if expected else "none"
+            if (run["best_observed_fitness"] != max((row["fitness"] for row in valid), default=None) or
+                    run["representative"] != representative or run["finalist_display_status"] != display or
+                    run["finalists_shown"] != len(expected)):
+                raise InputError("Estado de finalistas o mejor aptitud observada inconsistente")
         if (len(finalists) != len(expected) or
                 run["distinct_valid_designs"] != len(distinct_ids) or
                 run["missing_finalists"] != 3 - len(expected) or
@@ -109,16 +137,7 @@ def _verify_recorded_search(report, request, *, context=None):
                     for rank, (f, row) in enumerate(zip(finalists, expected), 1))):
             raise InputError("Los finalistas no corresponden con los mejores diseños del registro")
     if len(runs) == 2:
-        expected_summary = []
-        for run in runs:
-            best = run["finalists"][0] if run["finalists"] else None
-            expected_summary.append({"seed": run["parameters"]["seed"], "method": run["method"],
-                "evaluations": run["evaluations_performed"], "valid_evaluations": run["valid_evaluations"],
-                "distinct_valid_designs": run["distinct_valid_designs"],
-                "best_fitness": best["fitness"] if best else None,
-                "best_cost_mxn": best["evaluation"]["accounting"]["cost_mxn"] if best else None,
-                "best_mass_kg": best["evaluation"]["loaded_mass_kg"] if best else None,
-                "best_completeness_pct": best["evaluation"]["thermal_weighted_completeness_pct"] if best else None})
+        expected_summary = [comparison_summary_row(run) for run in runs]
         if report.get("summary") != expected_summary:
             raise InputError("El resumen no corresponde con los finalistas registrados")
         size = min(request["population"], budget)
@@ -127,8 +146,8 @@ def _verify_recorded_search(report, request, *, context=None):
             raise InputError("Los métodos no comparten la población inicial")
 
 
-def verify_document(document, *, replay=False):
-    """Audita informes CLI previos y descargas de rondas web personalizadas."""
+def _resolve_document(document):
+    """Reconstruye el contexto con insumos locales autenticados por huella."""
     if document.get("scenario_id") != "custom":
         files = document["input_files"]
         runs = document.get("runs", [document])
@@ -137,11 +156,7 @@ def verify_document(document, *, replay=False):
             raise InputError("Modelos térmicos inconsistentes en el informe")
         context = load_context(files["scenario"], files["climate"], files["catalog"],
                                capacity_model=models.pop())
-        audit = verify_report(document, context)
-        if replay:
-            replay_recorded_search(document, context)
-            audit["evolution_replayed"] = True
-        return audit
+        return document, context
 
     # La descarga no se usa como fuente de rutas ni para modificar catálogo/clima.
     from .custom_scenarios import build_custom_context, round_view
@@ -159,22 +174,51 @@ def verify_document(document, *, replay=False):
     if report["context_fingerprint"] != context.fingerprint:
         raise InputError("La huella del informe no corresponde con la ronda descargada")
     _verify_recorded_search(report, prepared.request, context=context)
+    return report, context
+
+
+def verify_document(document, *, replay=False):
+    """Audita informes CLI y descargas de rondas web personalizadas."""
+    report, context = _resolve_document(document)
     audit = verify_report(report, context)
     if replay:
-        replay_recorded_search(report, context)
-        audit["evolution_replayed"] = True
+        audit.update(replay_recorded_search(report, context), evolution_replayed=True)
     return audit
+
+
+def stream_finalist_trace(document, sink, *, run_number=1, rank=1):
+    """Regenera todos los pasos en un flujo, incluso cuando la vista JSON se recortó."""
+    report, context = _resolve_document(document)
+    runs = report.get("runs", [report])
+    if not 1 <= run_number <= len(runs) or not 1 <= rank <= len(runs[run_number - 1]["finalists"]):
+        raise InputError("Corrida o rango de finalista no disponible")
+    run = runs[run_number - 1]
+    finalist = run["finalists"][rank - 1]
+    genome = Genome(tuple(finalist["genome"]["reals"]), tuple(finalist["genome"]["materials"]))
+    result = context.evaluate_candidate(context.space.decode(genome), trace_sink=sink)
+    if (_json_shape(result) != _json_shape(finalist["evaluation"]) or
+            finalist["fitness"] != context.fitness.score(result) or not result["design_valid"]):
+        raise InputError("El finalista no reproduce la evaluación de la que se extrajo la traza")
+    return {"run": run_number, "rank": rank, "trace_stream_reevaluations": 1}
 
 
 def replay_recorded_search(report, context):
     """Repite la búsqueda; requiere misma versión de código y entorno numérico."""
+    calls = traces = 0
     for recorded in report.get("runs", [report]):
         params = SearchParameters(**recorded["parameters"])
         actual = run_search(context, recorded["method"], params)
-        for key in ("evaluation_log", "history", "finalists", "valid_evaluations",
-                    "invalid_evaluations", "duplicate_genome_evaluations", "constraint_counts"):
+        keys = ["evaluation_log", "history", "finalists", "valid_evaluations", "invalid_evaluations",
+                "duplicate_genome_evaluations", "constraint_counts"]
+        if recorded.get("schema_version") == 2:
+            keys += ["not_evaluated", "trace_reevaluations", "finalist_materialization", "best_observed_fitness",
+                     "representative", "finalists_shown", "missing_finalists", "finalist_display_status"]
+        for key in keys:
             if _json_shape(actual[key]) != _json_shape(recorded[key]):
                 raise InputError(f"La búsqueda reproducida difiere en {key}; revise versión o informe")
+        calls += actual["evaluations_performed"]
+        traces += actual["trace_reevaluations"]
+    return {"replay_search_evaluations": calls, "replay_trace_reevaluations": traces}
 
 
 def main():
@@ -184,15 +228,33 @@ def main():
     parser.add_argument("report")
     parser.add_argument("--export", required=True)
     parser.add_argument("--replay", action="store_true", help="Repetir las búsquedas completas además de reevaluar finalistas")
+    parser.add_argument("--trace-jsonl", help="Regenerar la traza íntegra de un finalista por streaming")
+    parser.add_argument("--run", type=int, default=1, help="Corrida para --trace-jsonl (numeración desde 1)")
+    parser.add_argument("--rank", type=int, default=1, help="Finalista para --trace-jsonl (numeración desde 1)")
     args = parser.parse_args()
     try:
         report = json.loads(Path(args.report).read_text(encoding="utf-8"))
         result = verify_document(report, replay=args.replay)
         target = Path(args.export)
+        if args.trace_jsonl:
+            trace = Path(args.trace_jsonl)
+            if trace.resolve() in (target.resolve(), Path(args.report).resolve()):
+                raise InputError("El destino de traza debe ser distinto del informe y de la auditoría")
+            trace.parent.mkdir(parents=True, exist_ok=True)
+            with NamedTemporaryFile(mode="w", encoding="utf-8", dir=trace.parent, delete=False) as stream:
+                partial = Path(stream.name)
+                try:
+                    result.update(stream_finalist_trace(
+                        report, lambda row: stream.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n"),
+                        run_number=args.run, rank=args.rank))
+                    stream.close()
+                    partial.replace(trace)
+                finally:
+                    partial.unlink(missing_ok=True)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"Finalistas verificados: {result['verification_evaluations']}; fuera del presupuesto de búsqueda")
-    except (InputError, InvalidDesign, OSError, KeyError, TypeError, ValueError, AttributeError) as exc:
+    except (InputError, InvalidDesign, IntegrationError, OSError, KeyError, TypeError, ValueError, AttributeError) as exc:
         print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
     return 0

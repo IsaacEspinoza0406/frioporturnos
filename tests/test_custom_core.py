@@ -58,7 +58,7 @@ class CustomCoreTests(unittest.TestCase):
     def test_legacy_reports_are_classified_against_current_evaluator(self):
         cases = (
             ("search_original_historical.json", "thermal.json",
-             ROOT / "data" / "climate" / "suchiapa_2025.json", "finalists_reproduced", 3),
+             ROOT / "data" / "climate" / "suchiapa_2025.json", "historical_incompatible", 0),
             ("search_compare_historical.json", "search_demo.json",
              ROOT / "data" / "climate" / "suchiapa_2025.json", "historical_incompatible", 0),
             ("search_compare_synthetic.json", "search_demo.json",
@@ -199,7 +199,8 @@ class CustomCoreTests(unittest.TestCase):
         with patch("frioporturnos.optimization.tournament", side_effect=check_tournament) as check:
             with patch.object(context, "evaluate_candidate", wraps=context.evaluate_candidate) as evaluate:
                 comparison = compare_searches(context, (29,), params)
-                self.assertEqual(evaluate.call_count, params.budget * 2)
+                self.assertEqual(evaluate.call_count, params.budget * 2 +
+                                 sum(r["trace_reevaluations"] for r in comparison["runs"]))
             self.assertGreater(check.call_count, 0)
         genetic, random_report = comparison["runs"]
         self.assertEqual(genetic["evaluation_log"][:6], random_report["evaluation_log"][:6])

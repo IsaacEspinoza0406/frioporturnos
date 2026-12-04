@@ -20,7 +20,8 @@ from .search_space import (
     mutate_enhanced,
     sbx_crossover,
 )
-from .thermal import ThermalSettings, evaluate_complete
+from .thermal import IntegrationError, ThermalSettings, evaluate_complete
+from .unloading import InvalidUnloading
 
 ALGORITHM_VARIANTS = ("classic", "enhanced", "nsga2")
 AlgorithmVariant = Literal["classic", "enhanced", "nsga2"]
@@ -148,8 +149,9 @@ class SearchContext:
         return hashlib.sha256(json.dumps(data, sort_keys=True, default=lambda t: t.isoformat(),
                                          ensure_ascii=False, allow_nan=False).encode("utf-8")).hexdigest()
 
-    def evaluate_candidate(self, candidate):
-        return evaluate_complete(self.round, candidate, self.climate, self.catalog, self.thermal)
+    def evaluate_candidate(self, candidate, *, collect_trace=True, trace_sink=None):
+        return evaluate_complete(self.round, candidate, self.climate, self.catalog, self.thermal,
+                                 collect_trace=collect_trace, trace_sink=trace_sink)
 
 
 def design_identity(result):
@@ -185,17 +187,18 @@ class Trial:
     violation_penalty: float | None = None
     objectives: tuple[float, float, float] | None = None
     physical_id: str | None = None
+    evaluated: bool = True
 
     def rank(self):
-        return (self.fitness is not None, self.fitness if self.fitness is not None else 0)
+        return (self.fitness is not None, self.evaluated, self.fitness if self.fitness is not None else 0)
 
-    def selection_rank(self, shared_fitness: float | None = None) -> tuple[bool, float]:
+    def selection_rank(self, shared_fitness: float | None = None) -> tuple[bool, bool, float]:
         """Rank feasible trials strictly above infeasible ones, using violation gradient when available."""
         if self.fitness is not None:
-            return (True, shared_fitness if shared_fitness is not None else float(self.fitness))
+            return (True, True, shared_fitness if shared_fitness is not None else float(self.fitness))
         if self.violation_penalty is not None:
-            return (False, -float(self.violation_penalty))
-        return (False, 0.0)
+            return (False, True, -float(self.violation_penalty))
+        return (False, self.evaluated, 0.0)
 
 
 def pareto_dominates(trial_a: Trial, trial_b: Trial) -> bool:
@@ -215,6 +218,8 @@ def pareto_dominates(trial_a: Trial, trial_b: Trial) -> bool:
     if not a_valid and b_valid:
         return False
     if not a_valid and not b_valid:
+        if trial_a.evaluated != trial_b.evaluated:
+            return trial_a.evaluated
         pen_a = trial_a.violation_penalty
         pen_b = trial_b.violation_penalty
         if pen_a is not None and pen_b is not None:
@@ -468,10 +473,18 @@ def evaluate_genome(
     evaluation: int,
     *,
     compute_violation: bool = False,
+    collect_trace: bool = True,
 ) -> Trial:
     candidate = context.space.decode(genome)
     try:
-        result = context.evaluate_candidate(candidate)
+        result = context.evaluate_candidate(candidate, collect_trace=collect_trace)
+    except IntegrationError as exc:
+        return Trial(genome, evaluation, None, None,
+                     [{"type": "integration_not_evaluated", "message": str(exc)}], None, evaluated=False)
+    except InvalidUnloading as exc:
+        penalty = _compute_violation_penalty(context, None, True) if compute_violation else None
+        return Trial(genome, evaluation, None, None, [{"type": "unloading", **exc.report["failure"]}],
+                     None, penalty)
     except InvalidDesign as exc:
         penalty = _compute_violation_penalty(context, None, True) if compute_violation else None
         return Trial(genome, evaluation, None, None, [{"type": "physical_design", "message": str(exc)}],
@@ -745,27 +758,31 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
     log, history = [], []
     seen_genomes, seen_valid = set(), set()
     reasons = Counter()
-    valid_count = duplicates = 0
+    valid_count = duplicates = not_evaluated = 0
 
     def evaluate_one(genome):
-        nonlocal valid_count, duplicates
+        nonlocal valid_count, duplicates, not_evaluated
         if cancelled and cancelled():
             raise SearchCancelled
         key = digest(asdict(genome))
         duplicate = key in seen_genomes
         duplicates += int(duplicate)
         seen_genomes.add(key)
-        trial = evaluate_genome(context, genome, len(log) + 1, compute_violation=(enhanced or nsga2))
+        trial = evaluate_genome(context, genome, len(log) + 1, compute_violation=(enhanced or nsga2),
+                                collect_trace=False)
+        not_evaluated += int(not trial.evaluated)
         if trial.fitness is not None:
             valid_count += 1
             seen_valid.add(trial.identity)
-            archive.offer(trial)
+            archive.offer(replace(trial, result=None))
         reasons.update(c["type"] for c in trial.constraints)
         result = trial.result
         log.append({"evaluation": trial.evaluation, "genome": asdict(genome),
                     "generation": generation,
                     "physical_id": trial.physical_id,
                     "duplicate_genome": duplicate, "valid": trial.fitness is not None,
+                    "evaluation_status": ("valid" if trial.fitness is not None else
+                                          "invalid" if trial.evaluated else "not_evaluated"),
                     "fitness": trial.fitness, "design_id": trial.identity, "constraints": trial.constraints,
                     "evaluated_configuration": result["candidate"] if result else None,
                     "cost_mxn": result["accounting"]["cost_mxn"] if result else None,
@@ -903,21 +920,55 @@ def run_search(context, method="genetic", parameters=None, *, progress=None, can
                         "best_so_far": current_best_so_far,
                         "valid_evaluations_so_far": valid_count, "distinct_valid_so_far": len(seen_valid)})
         generation += 1
-    finalists = [{"rank": i + 1, "design_id": t.identity, "found_at_evaluation": t.evaluation,
-                  "fitness": t.fitness, "genome": asdict(t.genome), "evaluation": t.result}
-                 for i, t in enumerate(archive.items)]
-    return {"schema_version": 1, "method": method, "parameters": asdict(parameters),
+    finalists, materialization = [], []
+    for item in archive.items:
+        if cancelled and cancelled():
+            raise SearchCancelled
+        # Repetición con trazas, fuera del presupuesto y sin realimentar la búsqueda.
+        actual = evaluate_genome(context, item.genome, item.evaluation)
+        usable = actual.fitness == item.fitness and actual.identity == item.identity
+        materialization.append({"evaluation": item.evaluation, "reproduced": usable})
+        if usable:
+            finalists.append({"rank": len(finalists) + 1, "design_id": item.identity,
+                              "found_at_evaluation": item.evaluation,
+                              "fitness": item.fitness, "genome": asdict(item.genome),
+                              "evaluation": actual.result})
+    representative = finalists[0] if finalists else None
+    return {"schema_version": 2, "method": method, "parameters": asdict(parameters),
             "fitness_settings": asdict(context.fitness), "search_space": context.space.describe(),
             "context_fingerprint": context.fingerprint, "climate_profile": context.climate.metadata,
             "evaluations_performed": len(log), "valid_evaluations": valid_count,
-            "invalid_evaluations": len(log) - valid_count, "duplicate_genome_evaluations": duplicates,
+            "invalid_evaluations": len(log) - valid_count - not_evaluated,
+            "not_evaluated": not_evaluated, "duplicate_genome_evaluations": duplicates,
+            "trace_reevaluations": len(materialization), "finalist_materialization": materialization,
+            "best_observed_fitness": best_observed_fitness,
+            "representative": ({"kind": "pareto" if nsga2 else "fitness",
+                                "design_id": representative["design_id"], "fitness": representative["fitness"]}
+                               if representative else None),
             "distinct_valid_designs": len(seen_valid), "constraint_counts": dict(reasons),
             "evaluation_log": log, "history": history, "finalists": finalists,
+            "finalists_shown": len(finalists), "finalist_display_status": "complete" if len(finalists) == 3 else
+            "partial" if finalists else "none",
             "missing_finalists": 3 - len(finalists),
             "message": ("Tres diseños válidos distintos encontrados" if len(finalists) == 3 else
                         f"Se encontraron {len(finalists)} diseños válidos distintos; faltan {3 - len(finalists)}"),
             "counting_rule": "Cada propuesta, incluso duplicada o inválida, llama al evaluador una vez. "
-                             "Élites conservados no consumen llamadas; no hay caché ni evaluaciones ocultas."}
+                             "Élites no consumen llamadas; trazar finalistas se cuenta por separado."}
+
+
+def comparison_summary_row(report):
+    best = report["finalists"][0] if report["finalists"] else None
+    row = {"seed": report["parameters"]["seed"], "method": report["method"],
+           "evaluations": report["evaluations_performed"], "valid_evaluations": report["valid_evaluations"],
+           "distinct_valid_designs": report["distinct_valid_designs"],
+           "best_fitness": best["fitness"] if best else None,
+           "best_cost_mxn": best["evaluation"]["accounting"]["cost_mxn"] if best else None,
+           "best_mass_kg": best["evaluation"]["loaded_mass_kg"] if best else None,
+           "best_completeness_pct": best["evaluation"]["thermal_weighted_completeness_pct"] if best else None}
+    if report.get("schema_version") == 2:
+        row.update(representative=report["representative"], best_observed_fitness=report["best_observed_fitness"],
+                   not_evaluated=report["not_evaluated"], trace_reevaluations=report["trace_reevaluations"])
+    return row
 
 
 def compare_searches(context, seeds=(7, 19, 41), parameters=None, *, progress=None, cancelled=None):
@@ -935,17 +986,9 @@ def compare_searches(context, seeds=(7, 19, 41), parameters=None, *, progress=No
             report = run_search(context, method, params,
                                 progress=on_progress if progress else None, cancelled=cancelled)
             runs.append(report)
-            best = report["finalists"][0] if report["finalists"] else None
-            summary.append({"seed": seed, "method": method,
-                            "evaluations": report["evaluations_performed"],
-                            "valid_evaluations": report["valid_evaluations"],
-                            "distinct_valid_designs": report["distinct_valid_designs"],
-                            "best_fitness": best["fitness"] if best else None,
-                            "best_cost_mxn": best["evaluation"]["accounting"]["cost_mxn"] if best else None,
-                            "best_mass_kg": best["evaluation"]["loaded_mass_kg"] if best else None,
-                            "best_completeness_pct": best["evaluation"]["thermal_weighted_completeness_pct"] if best else None})
+            summary.append(comparison_summary_row(report))
             pair.append(report)
         assert pair[0]["evaluations_performed"] == pair[1]["evaluations_performed"] == params.budget
-    return {"schema_version": 1, "context_fingerprint": context.fingerprint,
+    return {"schema_version": 2, "context_fingerprint": context.fingerprint,
             "seeds": list(seeds), "budget_per_method_per_seed": parameters.budget,
             "summary": summary, "runs": runs}

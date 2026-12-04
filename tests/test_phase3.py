@@ -137,7 +137,7 @@ class Phase3Tests(unittest.TestCase):
             with patch.object(self.context.space, "sample", return_value=g), patch.object(
                     self.context, "evaluate_candidate", wraps=self.context.evaluate_candidate) as evaluate:
                 report = run_search(self.context, method, params)
-                self.assertEqual(evaluate.call_count, 9)
+                self.assertEqual(evaluate.call_count, 9 + report["trace_reevaluations"])
                 self.assertEqual(report["duplicate_genome_evaluations"], 8)
                 self.assertLessEqual(len(report["finalists"]), 1)
                 self.assertGreaterEqual(report["missing_finalists"], 2)
