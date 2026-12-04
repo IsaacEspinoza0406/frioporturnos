@@ -72,9 +72,22 @@ class CapitalCustomClimateTests(unittest.TestCase):
         entries = custom_options()
         self.assertEqual(len(entries), 32)
         self.assertEqual(len({entry["entity"] for entry in entries}), 32)
-        self.assertTrue(all(entry["id"].startswith("mx-") and not entry["downloaded"] for entry in entries))
+        self.assertTrue(all(entry["id"].startswith("mx-") for entry in entries))
+        by_id = {entry["id"]: entry for entry in entries}
+        self.assertEqual({key for key, entry in by_id.items() if entry["downloaded"]}, {"mx-01", "mx-05", "mx-15", "mx-26"})
+        for key in ("mx-01", "mx-05", "mx-15", "mx-26"):
+            self.assertEqual(by_id[key]["source_kind"], "bundled")
+        self.assertFalse(by_id["mx-02"]["downloaded"])
+        self.assertIsNone(by_id["mx-02"]["source_kind"])
         with self.assertRaisesRegex(CustomInputError, "no está descargado"):
             build_custom_context(request("mx-02", "2020-01-01T08:00", "2020-01-01T09:00"))
+        self.download("02", date(2020, 1, 1))
+        self.download("15", date(2020, 1, 1))
+        by_id = {entry["id"]: entry for entry in custom_options()}
+        self.assertEqual(by_id["mx-02"]["source_kind"], "downloaded")
+        self.assertEqual(by_id["mx-15"]["source_kind"], "downloaded")
+        self.assertEqual(by_id["mx-26"]["source_kind"], "bundled")
+        self.assertFalse(by_id["mx-03"]["downloaded"])
 
     def test_tijuana_round_uses_utc_instants_and_renders_original_local_wall_time(self):
         self.download("02", date(2020, 1, 1))

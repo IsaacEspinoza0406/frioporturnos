@@ -38,10 +38,13 @@ def _scenario(key, pair, title, objective, change, observe, request, category="s
 def _build():
     rows = []
     a = _base()
-    b = deepcopy(a); b["round"]["packages"][0]["window_end"] = "2025-04-15T10:50"
+    for package in a["round"]["packages"][1:]:
+        package["window_end"] = "2025-04-15T12:00"
+    b = deepcopy(a)
+    b["round"]["stops"][0]["arrival"] = "2025-04-15T11:45"
     rows.extend([
-        _scenario("horario-compatible", "01 · Horario", "Ventana compatible", "Observar un pedido dentro del horario de recepción.", "Todos admiten la llegada de las 11:00.", "Compara los pedidos pendientes por horario.", a),
-        _scenario("horario-incompatible", "01 · Horario", "Ventana incompatible", "Identificar un pedido pendiente por horario.", "Pedido-01 recibe solo hasta las 10:50.", "Compara los pedidos pendientes por horario.", b),
+        _scenario("horario-compatible", "01 · Horario", "Ventana compatible", "Observar un pedido dentro del horario de recepción.", "Llegada de referencia a las 11:00; todos reciben.", "Compara los pedidos pendientes por horario.", a),
+        _scenario("horario-incompatible", "01 · Horario", "Ventana incompatible", "Identificar un pedido pendiente por horario.", "Solo cambia la llegada a las 11:45; Pedido-01 recibe hasta las 11:30.", "Compara los pedidos pendientes por horario.", b),
     ])
     a = _base(8)
     b = deepcopy(a); b["round"]["vehicle"]["max_loaded_mass_kg"] = 40
@@ -57,9 +60,14 @@ def _build():
     ])
     a = _base(); a["climate"] = "mx-15"
     b = deepcopy(a); b["climate"] = "mx-26"
+    warm = deepcopy(a); warm["climate"] = "mx-05"
     rows.extend([
         _scenario("clima-toluca", "04 · Clima", "Referencia en Toluca", "Comparar dos perfiles históricos de capitales.", "Toluca, 15 de abril de 2025.", "Consulta el perfil y compara resultados sin afirmar un cambio garantizado.", a),
-        _scenario("clima-hermosillo", "04 · Clima", "Referencia en Hermosillo", "Comparar dos perfiles históricos de capitales.", "Hermosillo, misma fecha y horario local.", "Consulta el perfil y compara resultados sin afirmar un cambio garantizado.", b),
+        _scenario("clima-tuxtla", "04 · Clima", "Referencia cálida en Tuxtla Gutiérrez",
+                  "Comparar con Toluca sin cambiar los horarios locales ni UTC.",
+                  "Misma fecha y zona America/Mexico_City; cambia la serie ERA5.",
+                  "Compara temperaturas, costo, masa y completitud, aunque se entreguen los mismos pedidos.", warm),
+        _scenario("clima-hermosillo", "04 · Clima", "Referencia en Hermosillo", "Comparar dos perfiles históricos de capitales.", "Alternativa con otra zona horaria: conserva el reloj local, no el UTC.", "Consulta el perfil y compara resultados sin afirmar un cambio garantizado.", b),
     ])
     a = _base()
     b = deepcopy(a)
@@ -100,7 +108,104 @@ def _build():
                           "Comprobar la validación antes de simular.",
                           "La ronda termina antes de la salida.",
                           "La aplicación debe indicar el error, no ejecutar una búsqueda.", invalid, "validation"))
+    rows.extend(_performance_cases(b))
     return rows
+
+
+def _performance_cases(scale_80_request):
+    """Build three curated scenarios evidencing algorithmic optimization performance."""
+    summer_day = "2025-07-15"
+    thermal_recovery = {
+        "round": {
+            "departure": f"{summer_day}T13:00",
+            "end": f"{summer_day}T17:00",
+            "vehicle": {"space": {"length": 200, "width": 120, "height": 130},
+                        "max_loaded_mass_kg": 100, "coolant_available_kg": 3.5},
+            "stops": [
+                {"id": "Hospital-Norte", "arrival": f"{summer_day}T14:30", "opening_seconds": 90},
+                {"id": "Clinica-Sur", "arrival": f"{summer_day}T16:00", "opening_seconds": 90},
+            ],
+            "packages": [
+                {"id": f"Bio-{i + 1:02}", "size": {"length": 30, "width": 25, "height": 25},
+                 "mass_kg": 4.0, "priority": 5 - (i % 3),
+                 "stop_id": "Hospital-Norte" if i < 4 else "Clinica-Sur",
+                 "window_start": f"{summer_day}T14:00", "window_end": f"{summer_day}T16:30",
+                 "initial_c": -19.0, "min_c": -25.0, "max_c": -14.0}
+                for i in range(8)
+            ],
+        },
+        "climate": "mx-26", "refrigerant": "ACADEMIC_PCM_M18",
+        "fitness": {"completeness_weight": 1, "cost_weight": 0.2, "mass_weight": 0.2,
+                    "cost_reference_mxn": 10000, "mass_reference_kg": 100},
+        "algorithm_variant": "enhanced", "packing_policy": "preference_genes",
+        "capacity_model": "fixed", "seed": 7, "population": 20, "budget": 300, "action": "genetic",
+    }
+
+    scale_bilevel = deepcopy(scale_80_request)
+    scale_bilevel.update(algorithm_variant="enhanced", packing_policy="bilevel",
+                         capacity_model="fixed", seed=41, population=20, budget=500)
+
+    pareto_day = "2025-05-15"
+    pareto_packages = [
+        ("Vacuna-A", (30, 25, 25), 4.0, 5, "Zona-Centro", "12:30", "14:30", -20.0, -25.0, -14.0),
+        ("Reactivo-B", (35, 30, 25), 5.0, 4, "Zona-Norte", "14:00", "16:00", -20.0, -25.0, -14.0),
+        ("Plasma-C", (70, 55, 50), 16.0, 3, "Zona-Centro", "12:30", "14:30", -19.0, -24.0, -13.0),
+        ("Muestra-D", (75, 55, 50), 18.0, 3, "Zona-Norte", "14:00", "16:00", -19.0, -24.0, -13.0),
+        ("Suero-E", (65, 50, 45), 15.0, 2, "Zona-Norte", "14:00", "16:00", -19.0, -24.0, -13.0),
+        ("Lote-F", (65, 50, 45), 15.0, 1, "Zona-Norte", "14:00", "16:00", -19.0, -24.0, -13.0),
+    ]
+    pareto_nsga2 = {
+        "round": {
+            "departure": f"{pareto_day}T12:00",
+            "end": f"{pareto_day}T16:30",
+            "vehicle": {"space": {"length": 220, "width": 130, "height": 150},
+                        "max_loaded_mass_kg": 120, "coolant_available_kg": 10},
+            "stops": [
+                {"id": "Zona-Centro", "arrival": f"{pareto_day}T13:30", "opening_seconds": 60},
+                {"id": "Zona-Norte", "arrival": f"{pareto_day}T15:00", "opening_seconds": 60},
+            ],
+            "packages": [
+                {"id": pid, "size": {"length": l, "width": w, "height": h},
+                 "mass_kg": mass, "priority": prio, "stop_id": stop_id,
+                 "window_start": f"{pareto_day}T{w_start}", "window_end": f"{pareto_day}T{w_end}",
+                 "initial_c": init_c, "min_c": min_c, "max_c": max_c}
+                for pid, (l, w, h), mass, prio, stop_id, w_start, w_end, init_c, min_c, max_c in pareto_packages
+            ],
+        },
+        "climate": "mx-26", "refrigerant": "ACADEMIC_PCM_M18",
+        "fitness": {"completeness_weight": 1, "cost_weight": 0.3, "mass_weight": 0.2,
+                    "cost_reference_mxn": 10000, "mass_reference_kg": 120},
+        "algorithm_variant": "nsga2", "packing_policy": "bilevel",
+        "capacity_model": "fixed", "seed": 7, "population": 30, "budget": 500, "action": "genetic",
+    }
+
+    pair = "08 · Rendimiento algorítmico"
+    return [
+        _scenario(
+            "rendimiento-recuperacion-termica", pair,
+            "01 · Recuperación desde 0 % válidos (Hermosillo verano)",
+            "Evidenciar el gradiente de factibilidad de AG Mejorado cuando la generación inicial carece de válidos.",
+            "Hermosillo en verano (15 jul 2025, 13:00–17:00), 8 pedidos, aperturas de 90 s, 3.5 kg de refrigerante y AG Mejorado (semilla 7, 300 evaluaciones).",
+            "Compara la proporción de diseños válidos y el cumplimiento frente a búsqueda aleatoria o la variante Clásico; el resultado depende de los datos y no está garantizado.",
+            thermal_recovery,
+        ),
+        _scenario(
+            "rendimiento-alta-escala-bilevel", pair,
+            "02 · Alta escala y bi-nivel (80 pedidos)",
+            "Demostrar calidad de aptitud en 80 pedidos al desacoplar las claves de empaque con política bi-nivel.",
+            "Ronda de 80 pedidos configurada con AG Mejorado, política Bi-nivel voraz y 500 evaluaciones (semilla 41).",
+            "Compara aptitud, completitud ponderada y costo frente a búsqueda aleatoria con el mismo presupuesto; ningún método tiene la victoria garantizada.",
+            scale_bilevel,
+        ),
+        _scenario(
+            "rendimiento-pareto-nsga2", pair,
+            "03 · Frente de Pareto NSGA-II (completitud, costo y masa)",
+            "Mostrar compromisos no dominados entre completitud térmica, costo y masa sin depender de un solo escalar.",
+            "Hermosillo (15 may 2025, 12:00–16:30), 6 pedidos heterogéneos, NSGA-II con política Bi-nivel voraz y 500 evaluaciones (semilla 7).",
+            "Si hay finalistas, compara sus compromisos entre completitud, costo y masa; su cantidad y valores dependen de la búsqueda.",
+            pareto_nsga2,
+        ),
+    ]
 
 
 def scenario_list():

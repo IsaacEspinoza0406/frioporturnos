@@ -1,52 +1,48 @@
 # FríoPorTurnos
 
-FríoPorTurnos es un proyecto de Fundamentos de Inteligencia Artificial que usa un algoritmo genético para diseñar un contenedor térmico de dos compartimentos y decidir qué pedidos cargar en una ronda de reparto. Busca reducir el costo y la masa y aumentar las entregas según su prioridad. Mantener cada pedido cargado dentro de su rango térmico desde la salida hasta su entrega es una condición de validez.
+Simulador académico de una ronda de reparto refrigerado. Un algoritmo genético explora contenedores de dos compartimentos con puertas independientes y decide qué pedidos intentar cargar. Busca menor costo y masa, y mayor completitud ponderada. Un diseño finalista debe respetar ventanas, masa, geometría, rango térmico y el retiro axial conservador de su carga.
 
-La aplicación permite explorar hasta tres diseños válidos y distintos, visualizar el acomodo de los paquetes y los pedidos pendientes con sus motivos, revisar las curvas térmicas y comparar el algoritmo genético con una búsqueda aleatoria bajo el mismo presupuesto de evaluaciones.
+## Arranque local sin internet
 
-## Ejecutar la aplicación
-
-Requiere Python 3.10 o posterior. Desde la raíz del proyecto, ejecuta:
+Con **Python 3.11**, en la raíz de la copia descomprimida o del repositorio:
 
 ```sh
-python3 -m frioporturnos.webapp
+python3.11 --version
+python3.11 -m frioporturnos.webapp
 ```
 
-En Windows usa `python` si tu instalación no reconoce `python3`. En macOS, si `python3 --version` muestra 3.9, ejecuta el comando con un intérprete compatible instalado, por ejemplo `python3.11`. Abre [127.0.0.1:8000](http://127.0.0.1:8000/) en el navegador. Si iniciaste la app desde la terminal, mantenla abierta y usa `Ctrl+C` para detenerla. El servidor escucha solo en tu equipo y no requiere dependencias externas. Las simulaciones usan perfiles ya guardados y funcionan sin conexión. La preparación de perfiles es por separado; consulta la [guía del clima local](docs/clima-capitales-local.md).
+Abre [127.0.0.1:8000](http://127.0.0.1:8000/). En Windows, el comando es `py -3.11 -m frioporturnos.webapp`. No hace falta instalar dependencias de Python ni ejecutar un gestor de paquetes. La base IANA de zonas horarias debe estar disponible para Python; la prueba de la candidata se hizo en macOS. Usa `--port 8001` si el puerto está ocupado y `Ctrl+C` para detener el servidor.
 
-## Configurar y simular una ronda
+**Para exponer:** sigue el [guion de las cuatro demostraciones](docs/guion-demo-mejoras.md). En **Ejecutar → Configuraciones para comparar**, carga el preset, vuelve a **Ejecutar → Optimizar esta ronda** y examina **Resultados**. Elige otro diseño con el selector. La interfaz ofrece plano SVG, isométrica SVG y Three.js local, con respaldo isométrico si falla WebGL. El salto por parada resalta la puerta abierta y el JSON guarda el orden de retiro, sin animar una trayectoria.
 
-1. En **Ronda**, elige la capital de referencia. El selector identifica las capitales cuyo perfil no está disponible en el equipo.
-2. Agrega y ordena las paradas; fija sus horas y duración de apertura. Agrega pedidos o duplícalos de uno en uno y captura dimensiones, masa, prioridad, destino, ventana de recepción y temperaturas. Una prioridad mayor pesa más en la completitud; el algoritmo decide el orden de carga. A partir de 10 pedidos puedes buscar por identificador o filtrar por parada sin cambiar el contenido de la ronda.
-3. Indica el espacio útil y el límite de masa del **contenedor cargado**, incluida la mercancía, el aislamiento y el refrigerante. Selecciona el refrigerante y cuánto hay disponible. En **Catálogo** puedes consultar las propiedades y su procedencia sin editarlas.
-4. Ejecuta el algoritmo genético o compáralo con búsqueda aleatoria. Las dos búsquedas comparten presupuesto y condiciones iniciales. El indicador cuenta evaluaciones reales; cancelar termina después de la evaluación en curso, conserva el resultado anterior y no genera un informe parcial. Si no hay finalistas, se muestran las restricciones observadas, no una prueba de inexistencia. Examina los finalistas y descarga el informe JSON. Para contrastar el clima, repite la misma ronda con otra fecha o capital descargada desde los resultados.
+Todos los presets incluidos pueden ejecutarse sin `.local-data` y sin CDN. Los perfiles de capitales cubren **fechas concretas de 2025**, no toda la oferta del selector; consulta [fuentes y cobertura](docs/clima-capitales-local.md). Los perfiles heredados de Suchiapa y Tuxtla están en `data/climate`. Las rondas personalizadas preservan los horarios y ventanas de entrada. Si hay un perfil externo en `.local-data`, se prioriza; **usa la copia limpia** para reproducir los informes de esta entrega.
 
-El borrador se guarda en este navegador al editar la ronda. Tras recargar, usa **Restaurar borrador** para recuperarla; **Nueva ronda** permite descartarla. Cambiar de capital conserva los horarios locales y valida las fechas y la zona elegida. El borrador no incluye resultados ni se comparte entre navegadores o puertos.
+## Leer un resultado y reproducirlo
 
-Las rondas web pueden durar hasta 24 horas y requieren cobertura horaria completa, incluida la muestra necesaria para interpolar. Las horas se introducen en la zona IANA de cada capital; las horas inexistentes por horario estacional se rechazan y las repetidas requieren seleccionar el desfase. La simulación usa instantes UTC y no extrapola ni rellena huecos. ERA5 es un reanálisis modelado, no una medición directa en la capital ni un pronóstico. Los perfiles se guardan fuera de Git en `.local-data/climates/`, con snapshots versionados y metadatos de fuente, cobertura y huella. Las demos guardadas mantienen los perfiles históricos anteriores; Suchiapa no se ofrece como capital para nuevas rondas. Descarga los informes que quieras conservar antes de reiniciar el servidor.
+- **Válido** significa que el modelo verificó todos sus requisitos. Un intento sin integración completa se registra **no evaluado**, no como inviable.
+- La selección muestra hasta tres finalistas distintos e indica cuántos faltan. En NSGA-II el primer representante del frente y la mejor aptitud observada son magnitudes distintas.
+- La descarga simplifica cada puerta a su sección interior completa; no certifica holguras, resistencia de empaques, dinámica, participación del operario ni maniobras reales. Si hay poco margen térmico, la clasificación puede ser sensible al paso numérico. Los costos y temperaturas son estimados.
+- **Demostraciones guardadas** son históricas. Usa los presets y ejecuta una corrida nueva para mostrar el evaluador de esta versión.
 
-## Configuraciones para comparar
+Descarga el informe de una **ronda personalizada** y, desde la misma revisión/insumos, verifica finalistas y repite su búsqueda:
 
-En **Ejecutar → Configuraciones para comparar**, selecciona un par y una configuración. La interfaz explica el objetivo, qué cambia y qué observar. **Cargar en mi ronda** copia los datos en el editor para revisarlos, modificarlos y optimizarlos; solicita confirmación si hay una ronda o un borrador por reemplazar. El texto indica si la configuración fue modificada. Tras recargar, **Restaurar borrador** recupera la configuración y su referencia.
+```sh
+python3.11 -m frioporturnos.verify_search informe.json --replay --export auditoria.json
+```
 
-Hay seis pares (horario, capacidad, prioridad, clima, temperatura y escala) y una prueba adicional de validación. Los pares emplean la misma semilla y presupuesto; el escenario de entrada inválida se rechaza antes de ejecutar, mientras que una búsqueda sin finalistas sí produce un diagnóstico. Los resultados dependen de los datos, las versiones de los perfiles y el presupuesto; no se promete optimalidad ni que toda modificación produzca otro ganador.
+Para recuperar todos los puntos de un finalista, incluso si la vista alcanzó el cupo de muestras, añade `--trace-jsonl traza.jsonl --run 1 --rank 1`. Búsqueda, reconstrucción de trazas y verificación tienen conteos separados.
 
-Las configuraciones requieren perfiles locales de Aguascalientes, Toluca y Hermosillo para el 15 de abril de 2025. Los archivos están fuera de Git y no se descargan desde la interfaz. Si falta uno, la configuración puede cargarse para inspección, pero no ejecutarse hasta preparar el perfil; consulta la [guía del clima local](docs/clima-capitales-local.md). Los ejemplos heredados de Suchiapa permanecen separados.
+## Pruebas y documentación
 
-## Casos de demostración
+```sh
+python3.11 -m unittest discover -s tests -v
+node --test tests/*.test.cjs
+```
 
-- **A. Diseño inicial frente al optimizado:** compara el diseño inicial, que falla por calor, con uno optimizado válido para los mismos pedidos, horarios y clima histórico de Suchiapa.
-- **B. Tres diseños para una ronda:** explora tres finalistas distintos con el clima histórico de Suchiapa y semilla 41. Cada uno alcanza 82.35 % de completitud ponderada y entrega 4 de 6 pedidos.
-
-Los resultados guardados están identificados; también puedes ejecutar nuevas búsquedas y descargar el JSON del resultado visible.
-
-La simulación térmica, los parámetros de materiales y los costos son académicos; no constituyen una certificación física.
-
-## Documentación técnica
-
-- [Modelo térmico](docs/Modelo_Termico.md)
-- [Búsqueda y función de aptitud](docs/Busqueda.md)
-- [Especificación de la configuración web](docs/superpowers/specs/2026-11-29-configuracion-web-local-design.md)
-- [Perfiles climáticos horarios de capitales](docs/clima-capitales-local.md)
-
-Desde la raíz, `python3 -m unittest discover -s tests -v` ejecuta la suite. Si tienes Node.js, `node --test tests/*.test.cjs` verifica el borrador, los escenarios y el resumen de restricciones. Para reevaluar los finalistas de una descarga de una ronda personalizada, usa `python3 -m frioporturnos.verify_search informe.json --export auditoria.json`. Esta verificación de software no calibra el modelo térmico con mediciones físicas.
+- [Guion de exposición](docs/guion-demo-mejoras.md)
+- [Reproducibilidad offline y comandos de auditoría](docs/entrega-offline.md)
+- [Matriz de requisitos, pruebas y evidencia](docs/matriz-entrega-local.md)
+- [Evidencia y límites de la candidata](docs/evidencia-candidata.md)
+- [Inventario y decisiones de conservación](docs/inventario-entrega.md)
+- [Búsqueda y aptitud](docs/Busqueda.md) · [Modelo térmico y descenso del refrigerante](docs/Modelo_Termico.md)
+- [Perfiles climáticos, atribución y fechas](docs/clima-capitales-local.md) · [Casos algorítmicos y resultados históricos](docs/casos-rendimiento-algoritmico.md)

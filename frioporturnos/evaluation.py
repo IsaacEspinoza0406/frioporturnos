@@ -2,7 +2,7 @@
 
 from dataclasses import asdict, dataclass
 from datetime import datetime
-from itertools import permutations, product
+from itertools import permutations
 from math import isfinite
 
 from .models import Candidate, Round, Size
@@ -134,17 +134,70 @@ def overlaps(a: Box, b: Box) -> bool:
         for x, u, y, v in zip(a.origin_cm, a.size_cm, b.origin_cm, b.size_cm))
 
 
-def place(package, compartment, space, occupied):
-    """Explora intersecciones de planos de caras; permite contacto, no traslape."""
-    faces = [{0.0} for _ in range(3)]
-    for box in occupied:
-        for axis in range(3):
-            faces[axis].add(box.origin_cm[axis] + box.size_cm[axis])
-    for origin in product(*(sorted(axis) for axis in faces)):
-        for orientation in sorted(set(permutations(package.size.axes()))):
+# Apoyo geométrico completo: no implica resistencia mecánica ni estabilidad dinámica.
+MIN_SUPPORT_FRACTION = 1.0
+_SUPPORT_TOLERANCE = 1e-8
+
+
+def support_fraction(box, supports):
+    """Fracción de la base apoyada, como unión de rectángulos coplanares."""
+    x, y, z = box.origin_cm
+    dx, dy, _ = box.size_cm
+    if z == 0:
+        return 1.0
+    if dx * dy == 0:
+        # Evitar división por cero si las dimensiones subdesbordan float.
+        return 0.0
+    rectangles = []
+    for other in supports:
+        ox, oy, oz = other.origin_cm
+        sx, sy, sz = other.size_cm
+        if other.compartment != box.compartment or abs(oz + sz - z) > _SUPPORT_TOLERANCE:
+            continue
+        x1, x2 = max(x, ox), min(x + dx, ox + sx)
+        y1, y2 = max(y, oy), min(y + dy, oy + sy)
+        if x1 < x2 and y1 < y2:
+            rectangles.append((x1, x2, y1, y2))
+    xs = sorted({v for a, b, _, _ in rectangles for v in (a, b)})
+    area = 0.0
+    for left, right in zip(xs, xs[1:]):
+        intervals = sorted((y1, y2) for x1, x2, y1, y2 in rectangles if x1 < right and x2 > left)
+        length = 0.0
+        if intervals:
+            start, end = intervals[0]
+            for low, high in intervals[1:]:
+                if low > end:
+                    length += end - start
+                    start, end = low, high
+                else:
+                    end = max(end, high)
+            length += end - start
+        area += (right - left) * length
+    return min(1.0, area / (dx * dy))
+
+
+def place(package, compartment, space, occupied, supports=None):
+    """Puntos candidatos deterministas; primero altura, después X e Y.
+
+    La búsqueda es heurística, no exhaustiva. Los bloques de refrigerante
+    se idealizan rígidos y portantes; no se certifica resistencia mecánica.
+    """
+    if supports is None:
+        supports = occupied
+    points = {(0.0, 0.0, 0.0)}
+    for other in occupied:
+        x, y, z = other.origin_cm
+        dx, dy, dz = other.size_cm
+        points.update(((x + dx, y, z), (x, y + dy, z), (x, y, z + dz),
+                       (x + dx, y, 0.0), (x, y + dy, 0.0),
+                       (x + dx, 0.0, 0.0), (0.0, y + dy, 0.0)))
+    orientations = sorted(set(permutations(package.size.axes())))
+    for origin in sorted(points, key=lambda p: (p[2], p[0], p[1])):
+        for orientation in orientations:
             if all(p + size <= limit for p, size, limit in zip(origin, orientation, space.axes())):
                 box = Box(package.id, compartment, origin, orientation)
-                if not any(overlaps(box, other) for other in occupied):
+                if (not any(overlaps(box, other) for other in occupied) and
+                        support_fraction(box, supports) >= MIN_SUPPORT_FRACTION - _SUPPORT_TOLERANCE):
                     return box
     return None
 
@@ -160,15 +213,21 @@ def evaluate(round_: Round, candidate: Candidate) -> dict:
         if key > 1:
             raise InputError("Preferencias fuera de [0, 1]")
     occupied = [[], []]
+    supports = [[], []]
     reserved = []
     for i, coolant in enumerate(candidate.coolant):
         if coolant.mass_kg:
             box = Box(f"refrigerante_{i + 1}", i + 1, (0, 0, 0), coolant.size.axes())
             occupied[i].append(box)
+            # Hipótesis académica: reserva rígida o bandeja portante.
+            supports[i].append(box)
             reserved.append(asdict(box))
     loaded, pending = [], []
     mass = candidate.container_mass_kg + sum(c.mass_kg for c in candidate.coolant)
     arrivals = {s.id: s.arrival for s in round_.stops}
+    # Las paradas tempranas prefieren C1; las tardías C2. Con una parada, C1.
+    stop_preferences = {s.id: (0 if i < (len(round_.stops) + 1) // 2 else 1)
+                        for i, s in enumerate(round_.stops)}
     priority = 0
     for p in sorted(round_.packages, key=lambda p: (-candidate.preferences[p.id], p.id)):
         reason = None
@@ -177,10 +236,12 @@ def evaluate(round_: Round, candidate: Candidate) -> dict:
         elif mass + p.mass_kg > round_.vehicle.max_loaded_mass_kg:
             reason = "masa"
         else:
-            for i, space in enumerate(spaces):
-                box = place(p, i + 1, space, occupied[i])
+            preferred = stop_preferences[p.stop_id]
+            for i in (preferred, 1 - preferred):
+                box = place(p, i + 1, spaces[i], occupied[i], supports[i])
                 if box:
                     occupied[i].append(box)
+                    supports[i].append(box)
                     loaded.append({**asdict(box), "priority": p.priority, "mass_kg": p.mass_kg})
                     priority += p.priority
                     mass += p.mass_kg

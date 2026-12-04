@@ -8,6 +8,9 @@
   <script src="/round-draft.js" defer></script>
   <script src="/scenario-loader.js" defer></script>
   <script src="/editor.js" defer></script>
+  <script src="/vendor/three.min.js" defer></script>
+  <script src="/vendor/OrbitControls.js" defer></script>
+  <script src="/viewer3d.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -157,7 +160,7 @@
     <div id="catalog-content" aria-live="polite"><p>Cargando catálogo local…</p></div>
   </section>
   <div class="workspace" id="results-panel" hidden>
-    <section class="card result-header"><div><p id="origin" class="eyebrow">CARGANDO DEMOSTRACIÓN</p><h2 id="view-title">Diseño inicial vs. diseño optimizado</h2><p id="view-context"></p></div><a id="download" class="download-button" role="button" aria-disabled="true">Descargar informe (JSON)</a></section>
+    <section class="card result-header"><div><p id="origin" class="eyebrow">CARGANDO DEMOSTRACIÓN</p><h2 id="view-title">Diseño inicial vs. diseño optimizado</h2><p id="view-context"></p><p id="saved-provenance" class="footnote" hidden></p></div><a id="download" class="download-button" role="button" aria-disabled="true">Descargar informe (JSON)</a></section>
     <section class="card"><div class="section-head"><h2>Diseños finalistas</h2><label id="run-filter">Resultado de<select id="run-selector"></select></label></div><p id="run-summary" class="muted"></p><div id="finalists" class="table-wrap"></div><div id="no-solutions" class="empty" hidden></div></section>
     <section class="card" id="detail-section" hidden>
       <div class="section-head"><h2>Explorar un diseño</h2><label>Diseño<select id="design-selector"></select></label></div>
@@ -165,9 +168,13 @@
       <h3>Pedidos pendientes</h3><div id="pending" class="table-wrap"></div>
       <details class="compact-disclosure"><summary>Especificaciones del diseño</summary><div id="design-description"></div></details>
       <h3>Acomodo del contenedor</h3>
-      <p class="muted">Representación geométrica simulada del acomodo. No comprueba estabilidad mecánica ni maniobras de descarga.</p>
-      <div class="section-head"><p class="muted">Elige un nivel para distinguir los pedidos apilados.</p><label>Vista del contenedor<select id="layout-view"><option value="isometric">Perspectiva isométrica</option><option value="top">Plano superior</option></select></label><label>Nivel de apilado<select id="layer-selector"></select></label></div>
+      <p class="muted">Se comprueba el retiro axial y el apoyo en el modelo; no se certifican resistencia, dinámica, giros ni maniobras reales.</p>
+      <div class="section-head"><p class="muted">Elige un nivel para distinguir los pedidos apilados.</p><label>Vista del contenedor<select id="layout-view"><option value="isometric">Perspectiva isométrica</option><option value="top">Plano superior</option><option value="3d">Vista 3D interactiva</option></select></label><label>Nivel de apilado<select id="layer-selector"></select></label></div>
+      <div id="layout-color-controls" class="viewer-controls"><label>Colorear por<select id="layout-color"><option value="stop">Parada</option><option value="priority">Prioridad</option><option value="thermal">Estado térmico</option></select></label><p id="layout-legend" class="layout-legend" aria-live="polite"></p></div>
+      <div id="viewer-controls" class="viewer-controls" hidden><label>Instante de la ronda<input id="viewer-time" type="range" min="0" max="1" value="0" step="1"></label><output id="viewer-clock"></output><label>Saltar a una parada<select id="viewer-stop"></select></label><button type="button" id="viewer-reset">Restablecer cámara</button><p id="viewer-event" aria-live="polite"></p><p class="muted">Arrastra para rotar; usa la rueda para acercar. La temperatura usa la última muestra disponible, sin interpolar; las aperturas son eventos instantáneos del modelo.</p><p id="viewer-selected" aria-live="polite">Selecciona un paquete en la vista o con el selector de temperatura.</p></div>
+      <div id="viewer3d" class="viewer3d" hidden role="img" aria-label="Vista tridimensional del contenedor y sus paquetes"></div>
       <div id="layout" class="svg-wrap"></div><p id="layout-caption" class="muted"></p><details class="compact-disclosure"><summary>Coordenadas y medidas del acomodo</summary><div id="placements" class="table-wrap"></div></details>
+      <details class="compact-disclosure"><summary>Orden de descarga validado</summary><p id="unloading-note" class="muted"></p><div id="unloading-sequence" class="table-wrap"></div></details>
       <h3>Temperatura hasta la entrega</h3><label class="compact">Paquete cargado<select id="package-selector"></select></label>
       <p id="thermal-note"></p><div id="thermal-chart" class="svg-wrap"></div>
       <p class="legend">Línea continua: temperatura · línea horizontal discontinua: límites · línea vertical discontinua: apertura · línea vertical punteada: entrega · cruz: primera desviación.</p>
@@ -194,9 +201,9 @@
     <details class="card secondary-panel">
       <summary>Detalles técnicos de la búsqueda</summary>
       <p id="search-diagnostics" class="muted"></p><p class="muted">El cumplimiento según prioridad suma las prioridades de los pedidos que cumplen y las divide entre la suma de las prioridades de todos los pedidos.</p><p id="fitness-description" class="muted"></p><p id="algorithm-details" class="muted"></p>
-    <section class="card"><h2 id="history-title">Evolución de la aptitud</h2><p>Línea continua: mejor válido de la población · línea discontinua: promedio de válidos. Un hueco significa que no hubo válidos.</p><div id="history-chart" class="svg-wrap"></div><div id="history-table" class="table-wrap"></div></section>
-    <section class="card" id="common-history-section" hidden><h2>Mejor aptitud acumulada por evaluaciones</h2><p>Línea continua: primer método · línea discontinua: segundo método; consulta la tabla para identificar cada uno. Cada curva usa sus evaluaciones acumuladas como eje común. Los inválidos y duplicados consumen presupuesto en ambos métodos.</p><div id="common-history" class="svg-wrap"></div></section>
     </details>
+    <section class="card"><h2 id="history-title">Evolución de la aptitud</h2><p>Línea continua: mejor válido de la población · línea discontinua: promedio de válidos. Un hueco significa que no hubo válidos.</p><div id="history-chart" class="svg-wrap"></div><div id="history-table" class="table-wrap"></div></section>
+    <section class="card" id="common-history-section" hidden><h2>Mejor aptitud acumulada por evaluaciones</h2><p>Línea continua: primer método · línea discontinua: segundo método; consulta la tabla para identificar cada uno. Cada curva usa sus evaluaciones acumuladas como eje común. Los inválidos, no evaluados y duplicados consumen presupuesto de búsqueda; las reevaluaciones de trazas se cuentan aparte.</p><div id="common-history" class="svg-wrap"></div></section>
     <footer>FríoPorTurnos · Fundamentos de Inteligencia Artificial · Laboratorio local</footer>
   </div>
 </main>

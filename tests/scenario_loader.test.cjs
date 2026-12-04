@@ -16,11 +16,24 @@ test('conversion keeps local wall times, offsets, values and stop relations',()=
  const copy=structuredClone(request);const d=convert(copy);
  assert.equal(d.fields['round-departure'],'2020-11-01T01:30');
  assert.equal(d.fields['departure-offset'],'-08:00');
+ assert.equal(d.fields['custom-algorithm-variant'],'classic');
+ assert.equal(d.fields['custom-packing-policy'],'preference_genes');
+ assert.equal(d.fields['custom-capacity-model'],'fixed');
  assert.equal(d.stops[0].key,'1');
  assert.equal(d.packages[0].data.stop_id,'1');
  assert.equal(d.packages[0].data.window_start_offset,'-07:00');
  assert.equal(d.packages[0].data['size.height'],'14');
  assert.deepEqual(copy,request);
+});
+test('conversion preserves explicit algorithm variant, packing policy and capacity model',()=>{
+ const custom=structuredClone(request);
+ custom.algorithm_variant='nsga2';
+ custom.packing_policy='bilevel';
+ custom.capacity_model='dynamic';
+ const d=convert(custom);
+ assert.equal(d.fields['custom-algorithm-variant'],'nsga2');
+ assert.equal(d.fields['custom-packing-policy'],'bilevel');
+ assert.equal(d.fields['custom-capacity-model'],'dynamic');
 });
 test('invalid end date is not repaired and unknown stop is rejected',()=>{
  const copy=structuredClone(request);copy.round.end='2020-10-31T04:00';

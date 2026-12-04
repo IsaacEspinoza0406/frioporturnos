@@ -177,7 +177,7 @@ class EnhancedOptimizationTests(unittest.TestCase):
             self.context, "evaluate_candidate", wraps=self.context.evaluate_candidate
         ) as eval_mock:
             rep = run_search(self.context, "genetic", no_op)
-        self.assertEqual(eval_mock.call_count, 9)
+        self.assertEqual(eval_mock.call_count, 9 + rep["trace_reevaluations"])
         self.assertEqual(rep["duplicate_genome_evaluations"], 8)
 
     def test_diverse_archive_filters_clones_and_falls_back_cleanly(self):

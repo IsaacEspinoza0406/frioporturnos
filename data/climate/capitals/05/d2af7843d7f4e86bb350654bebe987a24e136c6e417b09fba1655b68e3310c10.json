@@ -1,0 +1,322 @@
+{
+  "hourly": [
+    {
+      "temperature_c": 27.9,
+      "time": "2025-04-14T00:00:00Z"
+    },
+    {
+      "temperature_c": 26.5,
+      "time": "2025-04-14T01:00:00Z"
+    },
+    {
+      "temperature_c": 25.6,
+      "time": "2025-04-14T02:00:00Z"
+    },
+    {
+      "temperature_c": 23.9,
+      "time": "2025-04-14T03:00:00Z"
+    },
+    {
+      "temperature_c": 22.8,
+      "time": "2025-04-14T04:00:00Z"
+    },
+    {
+      "temperature_c": 22.0,
+      "time": "2025-04-14T05:00:00Z"
+    },
+    {
+      "temperature_c": 21.4,
+      "time": "2025-04-14T06:00:00Z"
+    },
+    {
+      "temperature_c": 20.8,
+      "time": "2025-04-14T07:00:00Z"
+    },
+    {
+      "temperature_c": 20.7,
+      "time": "2025-04-14T08:00:00Z"
+    },
+    {
+      "temperature_c": 19.9,
+      "time": "2025-04-14T09:00:00Z"
+    },
+    {
+      "temperature_c": 19.8,
+      "time": "2025-04-14T10:00:00Z"
+    },
+    {
+      "temperature_c": 19.9,
+      "time": "2025-04-14T11:00:00Z"
+    },
+    {
+      "temperature_c": 19.3,
+      "time": "2025-04-14T12:00:00Z"
+    },
+    {
+      "temperature_c": 20.3,
+      "time": "2025-04-14T13:00:00Z"
+    },
+    {
+      "temperature_c": 22.5,
+      "time": "2025-04-14T14:00:00Z"
+    },
+    {
+      "temperature_c": 25.8,
+      "time": "2025-04-14T15:00:00Z"
+    },
+    {
+      "temperature_c": 28.4,
+      "time": "2025-04-14T16:00:00Z"
+    },
+    {
+      "temperature_c": 30.8,
+      "time": "2025-04-14T17:00:00Z"
+    },
+    {
+      "temperature_c": 32.5,
+      "time": "2025-04-14T18:00:00Z"
+    },
+    {
+      "temperature_c": 34.1,
+      "time": "2025-04-14T19:00:00Z"
+    },
+    {
+      "temperature_c": 34.6,
+      "time": "2025-04-14T20:00:00Z"
+    },
+    {
+      "temperature_c": 34.4,
+      "time": "2025-04-14T21:00:00Z"
+    },
+    {
+      "temperature_c": 32.2,
+      "time": "2025-04-14T22:00:00Z"
+    },
+    {
+      "temperature_c": 30.7,
+      "time": "2025-04-14T23:00:00Z"
+    },
+    {
+      "temperature_c": 28.9,
+      "time": "2025-04-15T00:00:00Z"
+    },
+    {
+      "temperature_c": 27.8,
+      "time": "2025-04-15T01:00:00Z"
+    },
+    {
+      "temperature_c": 26.4,
+      "time": "2025-04-15T02:00:00Z"
+    },
+    {
+      "temperature_c": 25.0,
+      "time": "2025-04-15T03:00:00Z"
+    },
+    {
+      "temperature_c": 24.0,
+      "time": "2025-04-15T04:00:00Z"
+    },
+    {
+      "temperature_c": 23.7,
+      "time": "2025-04-15T05:00:00Z"
+    },
+    {
+      "temperature_c": 23.3,
+      "time": "2025-04-15T06:00:00Z"
+    },
+    {
+      "temperature_c": 23.3,
+      "time": "2025-04-15T07:00:00Z"
+    },
+    {
+      "temperature_c": 22.1,
+      "time": "2025-04-15T08:00:00Z"
+    },
+    {
+      "temperature_c": 21.1,
+      "time": "2025-04-15T09:00:00Z"
+    },
+    {
+      "temperature_c": 20.2,
+      "time": "2025-04-15T10:00:00Z"
+    },
+    {
+      "temperature_c": 20.1,
+      "time": "2025-04-15T11:00:00Z"
+    },
+    {
+      "temperature_c": 20.2,
+      "time": "2025-04-15T12:00:00Z"
+    },
+    {
+      "temperature_c": 20.9,
+      "time": "2025-04-15T13:00:00Z"
+    },
+    {
+      "temperature_c": 23.2,
+      "time": "2025-04-15T14:00:00Z"
+    },
+    {
+      "temperature_c": 26.9,
+      "time": "2025-04-15T15:00:00Z"
+    },
+    {
+      "temperature_c": 29.1,
+      "time": "2025-04-15T16:00:00Z"
+    },
+    {
+      "temperature_c": 31.1,
+      "time": "2025-04-15T17:00:00Z"
+    },
+    {
+      "temperature_c": 32.5,
+      "time": "2025-04-15T18:00:00Z"
+    },
+    {
+      "temperature_c": 33.5,
+      "time": "2025-04-15T19:00:00Z"
+    },
+    {
+      "temperature_c": 33.9,
+      "time": "2025-04-15T20:00:00Z"
+    },
+    {
+      "temperature_c": 32.8,
+      "time": "2025-04-15T21:00:00Z"
+    },
+    {
+      "temperature_c": 31.4,
+      "time": "2025-04-15T22:00:00Z"
+    },
+    {
+      "temperature_c": 30.4,
+      "time": "2025-04-15T23:00:00Z"
+    },
+    {
+      "temperature_c": 29.3,
+      "time": "2025-04-16T00:00:00Z"
+    },
+    {
+      "temperature_c": 28.5,
+      "time": "2025-04-16T01:00:00Z"
+    },
+    {
+      "temperature_c": 28.1,
+      "time": "2025-04-16T02:00:00Z"
+    },
+    {
+      "temperature_c": 26.1,
+      "time": "2025-04-16T03:00:00Z"
+    },
+    {
+      "temperature_c": 25.3,
+      "time": "2025-04-16T04:00:00Z"
+    },
+    {
+      "temperature_c": 25.0,
+      "time": "2025-04-16T05:00:00Z"
+    },
+    {
+      "temperature_c": 24.2,
+      "time": "2025-04-16T06:00:00Z"
+    },
+    {
+      "temperature_c": 23.5,
+      "time": "2025-04-16T07:00:00Z"
+    },
+    {
+      "temperature_c": 22.7,
+      "time": "2025-04-16T08:00:00Z"
+    },
+    {
+      "temperature_c": 22.1,
+      "time": "2025-04-16T09:00:00Z"
+    },
+    {
+      "temperature_c": 21.7,
+      "time": "2025-04-16T10:00:00Z"
+    },
+    {
+      "temperature_c": 21.1,
+      "time": "2025-04-16T11:00:00Z"
+    },
+    {
+      "temperature_c": 20.6,
+      "time": "2025-04-16T12:00:00Z"
+    },
+    {
+      "temperature_c": 21.3,
+      "time": "2025-04-16T13:00:00Z"
+    },
+    {
+      "temperature_c": 23.8,
+      "time": "2025-04-16T14:00:00Z"
+    },
+    {
+      "temperature_c": 27.0,
+      "time": "2025-04-16T15:00:00Z"
+    },
+    {
+      "temperature_c": 29.8,
+      "time": "2025-04-16T16:00:00Z"
+    },
+    {
+      "temperature_c": 31.4,
+      "time": "2025-04-16T17:00:00Z"
+    },
+    {
+      "temperature_c": 32.9,
+      "time": "2025-04-16T18:00:00Z"
+    },
+    {
+      "temperature_c": 34.3,
+      "time": "2025-04-16T19:00:00Z"
+    },
+    {
+      "temperature_c": 34.2,
+      "time": "2025-04-16T20:00:00Z"
+    },
+    {
+      "temperature_c": 33.4,
+      "time": "2025-04-16T21:00:00Z"
+    },
+    {
+      "temperature_c": 31.5,
+      "time": "2025-04-16T22:00:00Z"
+    },
+    {
+      "temperature_c": 30.2,
+      "time": "2025-04-16T23:00:00Z"
+    }
+  ],
+  "metadata": {
+    "capital": "Tuxtla Gutiérrez",
+    "capital_key": "05",
+    "content_sha256": "d2af7843d7f4e86bb350654bebe987a24e136c6e417b09fba1655b68e3310c10",
+    "coverage_end_utc": "2025-04-16T23:00:00Z",
+    "coverage_start_utc": "2025-04-14T00:00:00Z",
+    "derived_from_sha256": "efbaaebf351abf1fae49f3a96845efc5b702bc50943b674dac471749238b90ae",
+    "entity": "Chiapas",
+    "grid_latitude": 16.75,
+    "grid_longitude": -93.0,
+    "latitude": 16.7528,
+    "license": "CC BY 4.0; atribuir Open-Meteo y Copernicus/ECMWF",
+    "locality": "Tuxtla Gutiérrez",
+    "longitude": -93.1167,
+    "model": "ERA5",
+    "nature": "historical_reanalysis",
+    "period_end": "2025-04-16T23:00:00Z",
+    "period_start": "2025-04-14T00:00:00Z",
+    "provider": "Open-Meteo Historical Weather API",
+    "request_url": "https://archive-api.open-meteo.com/v1/archive?latitude=16.7528&longitude=-93.1167&start_date=2020-01-01&end_date=2026-11-24&hourly=temperature_2m&timezone=GMT&temperature_unit=celsius&models=era5",
+    "retrieved_at_utc": "2026-11-30T01:44:17.185757Z",
+    "snapshot_description": "Extracto horario sin modificar de la descarga original; cambia la cobertura.",
+    "source": "Open-Meteo Historical Weather API · ERA5",
+    "source_url": "https://archive-api.open-meteo.com/v1/archive",
+    "time_basis": "utc",
+    "timezone": "America/Mexico_City",
+    "unit": "degC",
+    "variable": "temperature_2m"
+  },
+  "schema_version": 1
+}

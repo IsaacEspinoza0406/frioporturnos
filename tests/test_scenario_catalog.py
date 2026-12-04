@@ -1,19 +1,20 @@
 """Contrato y evaluación de escenarios didácticos."""
 import unittest
 from copy import deepcopy
-from pathlib import Path
+
+from dataclasses import replace
 
 from frioporturnos.scenario_catalog import get_scenario, scenario_list
 from frioporturnos.custom_scenarios import CustomInputError, build_custom_context
-from frioporturnos.optimization import run_search
+from frioporturnos.optimization import compare_searches, pareto_dominates, Trial, run_search
 
 
 class ScenarioCatalogTests(unittest.TestCase):
-    def test_fourteen_unique_and_valid_names(self):
+    def test_presets_have_unique_and_valid_names(self):
         data = scenario_list()
-        self.assertEqual(len(data), 14)
-        self.assertEqual(len({x["id"] for x in data}), 14)
-        self.assertEqual(sum(x["category"] == "simulation" for x in data), 13)
+        self.assertEqual(len(data), 18)
+        self.assertEqual(len({x["id"] for x in data}), 18)
+        self.assertEqual(sum(x["category"] == "simulation" for x in data), 17)
         for item in data:
             self.assertTrue(all(item[field] for field in ("pair", "title", "objective", "change", "observe")))
             self.assertTrue(item["request"]["climate"].startswith("mx-"))
@@ -30,8 +31,8 @@ class ScenarioCatalogTests(unittest.TestCase):
         def req(name):
             return get_scenario(name)["request"]
         a, b = req("horario-compatible"), req("horario-incompatible")
-        self.assertNotEqual(a["round"]["packages"][0]["window_end"], b["round"]["packages"][0]["window_end"])
-        b["round"]["packages"][0]["window_end"] = a["round"]["packages"][0]["window_end"]
+        self.assertNotEqual(a["round"]["stops"][0]["arrival"], b["round"]["stops"][0]["arrival"])
+        b["round"]["stops"][0]["arrival"] = a["round"]["stops"][0]["arrival"]
         self.assertEqual(a, b)
         a, b = req("capacidad-amplia"), req("capacidad-limitada")
         self.assertLess(b["round"]["vehicle"]["max_loaded_mass_kg"], a["round"]["vehicle"]["max_loaded_mass_kg"])
@@ -40,7 +41,7 @@ class ScenarioCatalogTests(unittest.TestCase):
         a, b = req("prioridad-uniforme"), req("prioridad-alta")
         b["round"]["packages"][-1]["priority"] = a["round"]["packages"][-1]["priority"]
         self.assertEqual(a,b)
-        a, b = req("clima-toluca"), req("clima-hermosillo")
+        a, b = req("clima-toluca"), req("clima-tuxtla")
         self.assertNotEqual(a["climate"], b["climate"])
         b["climate"] = a["climate"]
         self.assertEqual(a,b)
@@ -61,14 +62,17 @@ class ScenarioCatalogTests(unittest.TestCase):
                           item["request"]["budget"]), (5, 30, 300))
         self.assertIn("C1 y C2", item["observe"])
 
+    def test_algorithmic_performance_cases_declare_mode_and_scale(self):
+        recovery = get_scenario("rendimiento-recuperacion-termica")["request"]
+        self.assertEqual((recovery["climate"], recovery["algorithm_variant"], recovery["budget"]), ("mx-26", "enhanced", 300))
+        scale = get_scenario("rendimiento-alta-escala-bilevel")["request"]
+        self.assertEqual(len(scale["round"]["packages"]), 80)
+        self.assertEqual((scale["algorithm_variant"], scale["packing_policy"], scale["budget"]), ("enhanced", "bilevel", 500))
+        pareto = get_scenario("rendimiento-pareto-nsga2")["request"]
+        self.assertEqual((pareto["algorithm_variant"], pareto["packing_policy"], pareto["budget"]), ("nsga2", "bilevel", 500))
 
-class OptionalRealProfilesTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        root = Path(__file__).resolve().parents[1] / ".local-data" / "climates"
-        if not all((root / key / "current.json").exists() for key in ("01", "15", "26")):
-            raise unittest.SkipTest("Los perfiles locales no forman parte del repositorio")
 
+class BundledPresetExecutionTests(unittest.TestCase):
     def test_all_contexts_and_semantics(self):
         for item in scenario_list():
             with self.subTest(case=item["id"]):
@@ -90,8 +94,62 @@ class OptionalRealProfilesTests(unittest.TestCase):
                 if item["id"] == "dos-paradas-dos-compartimentos":
                     self.assertTrue(any(
                         {p["compartment"] for p in final["evaluation"]["loaded"]} == {1, 2} and
-                        {event["stop_id"] for event in final["evaluation"]["events"] if event["type"] == "opening"}
-                        == {"Parada-A", "Parada-B"} for final in report["finalists"]))
+                        {(event["stop_id"], event["compartment"]) for event in final["evaluation"]["events"]
+                         if event["type"] == "opening"} == {("Parada-A", 1), ("Parada-B", 2)} for final in report["finalists"]))
+
+    def test_algorithmic_performance_cases_behavior(self):
+        """Verifica contrato pareado y frente no dominado, no una victoria fija."""
+        rec = get_scenario("rendimiento-recuperacion-termica")["request"]
+        rec_ctx = build_custom_context(rec)
+        rec_cmp = compare_searches(rec_ctx.context, (rec["seed"],), rec_ctx.parameters)
+        rec_enh, rec_rand = rec_cmp["runs"]
+        def check_fair(a, b, request):
+            size = request["population"]
+            for r in (a, b):
+                self.assertEqual(r["evaluations_performed"], request["budget"])
+                self.assertEqual(sum(r[key] for key in ("valid_evaluations", "invalid_evaluations",
+                                                       "not_evaluated")), request["budget"])
+            self.assertEqual(a["evaluation_log"][:size], b["evaluation_log"][:size])
+            self.assertEqual(a["parameters"], b["parameters"])
+        check_fair(rec_enh, rec_rand, rec)
+
+        scale = get_scenario("rendimiento-alta-escala-bilevel")["request"]
+        scale_ctx = build_custom_context(scale)
+        scale_cmp = compare_searches(scale_ctx.context, (scale["seed"],), scale_ctx.parameters)
+        check_fair(*scale_cmp["runs"], scale)
+
+        pareto = get_scenario("rendimiento-pareto-nsga2")["request"]
+        pareto_ctx = build_custom_context(pareto)
+        pareto_rep = run_search(pareto_ctx.context, "genetic", pareto_ctx.parameters)
+        finalists = pareto_rep["finalists"]
+        self.assertTrue(1 <= len(finalists) <= 3)
+        trials = [
+            Trial(
+                None,
+                f["found_at_evaluation"],
+                f["fitness"],
+                None,
+                [],
+                f["design_id"],
+                objectives=(
+                    f["evaluation"]["thermal_weighted_completeness_pct"],
+                    f["evaluation"]["accounting"]["cost_mxn"],
+                    f["evaluation"]["loaded_mass_kg"],
+                ),
+            )
+            for f in finalists
+        ]
+        for i, a in enumerate(trials):
+            for j, b in enumerate(trials):
+                if i != j:
+                    self.assertFalse(pareto_dominates(a, b))
+        for row in pareto_rep["evaluation_log"]:
+            if row["valid"]:
+                current = Trial(None, row["evaluation"], row["fitness"], None, [], row["design_id"],
+                                objectives=(row["thermal_completeness_pct"], row["cost_mxn"],
+                                            row["loaded_mass_kg"]))
+                self.assertFalse(any(pareto_dominates(current, shown) for shown in trials))
+
 
 
 if __name__ == "__main__":

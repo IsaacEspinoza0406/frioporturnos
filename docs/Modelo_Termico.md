@@ -122,6 +122,13 @@ por compartimento. Se aplica una apertura por compartimento involucrado, aunque
 salgan varios paquetes por esa puerta. Si ambos contienen entregas, hay dos
 aperturas. Un pendiente por horario, masa o espacio no crea eventos.
 
+La asignación previa prefiere C1 para la primera mitad de paradas y C2 para
+las restantes, con alternativa al otro compartimento cuando no cabe; consulta
+[la heurística de acomodo](Busqueda.md#acomodo-geométrico-y-compartimentos).
+Esta regla no garantiza menos aperturas ni una mejora térmica. El refrigerante
+se idealiza como rígido o apoyado en una bandeja portante: no se simula la
+resistencia estructural ni el comportamiento durante el movimiento.
+
 Para no alterar el reloj fijo de la ronda, la apertura es un pulso térmico en la
 hora prevista, usando la duración indicada por la parada y `h_open = 8 W/(m² K)`:
 
@@ -143,9 +150,10 @@ añade tiempo al recorrido. Si la duración es cero, el pulso tiene efecto cero.
 Se exige cubrir toda la ronda antes de simular, incluyendo horas posteriores a
 la última entrega. Se consulta la hora inmediatamente anterior y posterior de
 cada instante y se interpola linealmente; para una hora exacta basta esa muestra.
-Los faltantes se enumeran como intervalos y nunca se extrapolan. Todas las fechas
-son locales sin offset y el perfil debe declarar `America/Mexico_City`, °C y la
-misma localidad de la ronda. Un cambio de día se representa con fechas completas.
+Los faltantes se enumeran como intervalos y nunca se extrapolan. Las rondas web convierten las horas locales de su zona IANA a UTC, incluidos los
+desfases cuando hacen falta. Los archivos históricos heredados mantienen fechas
+locales sin desfase en `America/Mexico_City`. En ambos casos se usa °C, se
+respeta la localidad del perfil y un cambio de día usa fechas completas.
 
 Cada paquete se comprueba en la salida, cada paso, cada apertura que lo afecte y
 su entrega. Los límites son inclusivos. La primera violación se conserva aunque
@@ -165,5 +173,25 @@ se reporta como diagnóstico. Una ronda sin carga tampoco es finalista válido.
 
 Quedan para trabajo posterior la calibración con sensores, fichas de materiales
 y refrigerantes reales, humedad, radiación, resistencia de contacto, estratificación
-y cambios de fase internos de los alimentos. La Fase 3 reutilizará este evaluador
-sin iniciar aquí búsqueda genética ni aptitud.
+y cambios de fase internos de los alimentos.
+
+## Balance, margen y tamaño de la traza
+
+El balance reporta energía de exterior, pulso de apertura, extracción de
+refrigerante y residuos por paso/apertura y acumulados. El intercambio por
+divisor y entre paquete y aire se suma con signos opuestos; no crea energía.
+Esto comprueba consistencia del integrador bajo el modelo, no calibración física.
+
+El margen de cada paquete es `min(mínima estimada − límite inferior,
+límite superior − máxima estimada)`. Se evalúa cada paso aunque no se
+guarde su fila. Los límites son inclusivos: un margen negativo falla,
+cero pasa al paso configurado. Se señala como marginal cuando su valor
+absoluto es ≤ 0,10 °C; es una **advertencia**, jamás una tolerancia para aceptar
+violaciones. Para decidir en un caso marginal, contrasta con un paso más fino;
+la demo no se apoya en el caso que invierte validez al refinar.
+
+La búsqueda calcula temperaturas y extremos, pero no construye la serie. Los
+finalistas se reevaluan con trazas fuera del presupuesto. Si se alcanza el
+cupo de 200 000 puntos se omiten pasos ordinarios, no eventos, límites o
+extremos, y se puede [regenerar cada punto](entrega-offline.md#ensayos-adicionales)
+por streaming NDJSON. Si no se puede integrar, el intento queda no evaluado.

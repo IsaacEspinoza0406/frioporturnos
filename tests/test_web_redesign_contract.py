@@ -59,10 +59,11 @@ class WebRedesignContract(unittest.TestCase):
     def test_primary_task_precedes_optional_examples_and_diagnostics(self):
         self.assertLess(self.nodes.index(self.by_id["custom-run"]), self.nodes.index(self.by_id["preset-section"]))
         self.assertLess(self.nodes.index(self.by_id["finalists"]), self.nodes.index(self.by_id["climate-study"]))
-        for node in ("saved-buttons", "run-form", "round-coverage", "fitness-description", "history-table"):
+        for node in ("saved-buttons", "run-form", "round-coverage", "fitness-description"):
             details = [p for p in self.by_id[node]["parents"] if p["tag"] == "details"]
             self.assertTrue(details, node)
             self.assertNotIn("open", details[-1]["attrs"], node)
+        self.assertFalse(any(p["tag"] == "details" for p in self.by_id["history-chart"]["parents"]))
 
     def test_climate_repeat_preserves_base_date_and_explains_missing_coverage(self):
         markup = HTML.read_text(encoding="utf-8")

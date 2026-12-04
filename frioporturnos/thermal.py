@@ -2,12 +2,21 @@
 
 from dataclasses import asdict, dataclass
 from datetime import timedelta
-from math import exp
+from math import exp, isfinite
 
 from .catalogs import find, load_catalog, prepare_candidate, value_of
 from .evaluation import InputError, evaluate, positive
 
+from .unloading import require_unloading
+
 MAX_TRACE_POINTS_PER_DESIGN = 200_000
+MAX_INTEGRATION_STEPS = 200_000
+NEAR_LIMIT_C = 0.1
+
+
+class IntegrationError(RuntimeError):
+    """El integrador no pudo evaluar el candidato; no prueba inviabilidad."""
+
 
 
 @dataclass(frozen=True)
@@ -38,7 +47,8 @@ class ThermalSettings:
             raise InputError("capacity_model debe ser 'fixed' o 'dynamic'")
 
 
-def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
+def evaluate_complete(round_, candidate, climate, catalog=None, settings=None, *,
+                      collect_trace=True, trace_sink=None):
     """Reutiliza evaluate() con masa y reserva derivadas. Sin solicitudes de red."""
     catalog = load_catalog() if catalog is None else load_catalog(catalog)
     settings = ThermalSettings() if settings is None else settings
@@ -47,6 +57,10 @@ def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
                                                settings.refrigerant_id, settings.component_id)
     result = evaluate(round_, prepared)
     climate.require_interval(round_.departure, round_.end, round_.locality)
+    result["unloading"] = require_unloading(round_, result)
+    unload_by_door = {}
+    for removal in result["unloading"]["removals"]:
+        unload_by_door.setdefault((removal["stop_id"], removal["door"]), []).append(removal["package_id"])
     materials = [find(catalog, "materials", name) for name in
                  (prepared.body_material, prepared.door1_material, prepared.door2_material)]
     refrigerant = find(catalog, "refrigerants", settings.refrigerant_id)
@@ -74,12 +88,18 @@ def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
         a, b, c = (v / 100 for v in all_packages[key].size.axes())
         areas[key] = 2 * (a * b + a * c + b * c)
     package_g = {key: areas[key] * settings.package_h_w_m2_k for key in compartments}
+    if any(not isfinite(v) or v <= 0 for v in (*package_g.values(), *capacities.values(), *conductances, divider_g)):
+        raise IntegrationError("Coeficiente térmico fuera del intervalo numérico")
     initial_energy = [r.mass_kg * value_of(refrigerant, "capacity") for r in prepared.coolant]
     remaining = initial_energy.copy()
     exhausted_at = [None, None]
     series = {key: [] for key in compartments}
     compartment_series = [[], []]
     violations = {}
+    minimum = package_temps.copy()
+    maximum = package_temps.copy()
+    heat_balance = {"exterior_j": 0.0, "openings_j": 0.0, "coolant_extracted_j": 0.0,
+                    "max_step_residual_j": 0.0, "max_opening_residual_j": 0.0, "net_residual_j": 0.0}
     events = []
     delivered = set()
     if getattr(settings, "capacity_model", "fixed") == "dynamic":
@@ -98,19 +118,32 @@ def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
             node_capacities.append(max(100.0, c_air + c_wall))
     else:
         node_capacities = [settings.compartment_capacity_j_k, settings.compartment_capacity_j_k]
-    trace_points = 0
+    trace_points = dropped_points = 0
 
-    def reserve_trace(count):
-        nonlocal trace_points
-        trace_points += count
-        if trace_points > MAX_TRACE_POINTS_PER_DESIGN:
-            raise InputError("La ronda requiere demasiadas muestras térmicas por diseño; "
-                             "reduzca la duración o revise las masas y dimensiones de los paquetes")
+    def append_trace(kind, target, key, time, phase, **values):
+        nonlocal trace_points, dropped_points
+        # Los eventos se guardan aun si se agota el cupo de pasos ordinarios.
+        keep = collect_trace and (phase != "step" or trace_points < MAX_TRACE_POINTS_PER_DESIGN)
+        if keep or trace_sink is not None:
+            row = {"time": time.isoformat(), "phase": phase, **values}
+            if trace_sink is not None:
+                trace_sink({"kind": kind, "id": key, **row})
+            if keep:
+                target.append(row)
+                trace_points += 1
+        if collect_trace and not keep:
+            dropped_points += 1
 
     def record_package(key, time, phase, previous=None, start=None):
-        reserve_trace(1)
         temperature = package_temps[key]
-        series[key].append({"time": time.isoformat(), "phase": phase, "temperature_c": temperature})
+        if not isfinite(temperature):
+            raise IntegrationError("Temperatura de paquete no finita")
+        if temperature < minimum[key]:
+            minimum[key] = temperature
+        if temperature > maximum[key]:
+            maximum[key] = temperature
+        if collect_trace or trace_sink is not None:
+            append_trace("package", series[key], key, time, phase, temperature_c=temperature)
         p = all_packages[key]
         if key not in violations and not p.min_c <= temperature <= p.max_c:
             reason = "frio" if temperature < p.min_c else "calor"
@@ -125,40 +158,59 @@ def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
                                "time_method": "linear_step_crossing" if crossing != time else "sample_or_event"}
 
     def cool(i, time):
+        if not isfinite(temps[i]):
+            raise IntegrationError("Temperatura de compartimento no finita")
         extraction = min(remaining[i], max(0, (temps[i] - setpoint) * node_capacities[i]))
+        heat_balance["coolant_extracted_j"] += extraction
         temps[i] -= extraction / node_capacities[i]
         remaining[i] = max(0, remaining[i] - extraction)
         if remaining[i] == 0 and exhausted_at[i] is None and initial_energy[i] > 0:
             exhausted_at[i] = time.isoformat()
 
     def record_compartments(time, phase):
-        reserve_trace(2)
+        if not collect_trace and trace_sink is None:
+            return
         ambient = climate.temperature_at(time)
         for i in range(2):
-            compartment_series[i].append({"time": time.isoformat(), "phase": phase,
-                "temperature_c": temps[i], "ambient_c": ambient,
-                "coolant_remaining_j": remaining[i], "coolant_consumed_j": initial_energy[i] - remaining[i]})
+            append_trace("compartment", compartment_series[i], i + 1, time, phase,
+                         temperature_c=temps[i], ambient_c=ambient, coolant_remaining_j=remaining[i],
+                         coolant_consumed_j=initial_energy[i] - remaining[i])
 
     def handle_stops(time):
         for stop in round_.stops:
             if stop.arrival != time:
                 continue
             for i in range(2):
-                unloading = sorted(key for key in active if compartments[key] == i and
-                                   all_packages[key].stop_id == stop.id)
+                unloading = unload_by_door.get((stop.id, i + 1), ())
                 if not unloading:
                     continue
                 ambient = climate.temperature_at(time)
                 # Apertura como pulso en la hora prevista: no altera el reloj de la ruta.
                 factor = 1 - exp(-settings.opening_h_w_m2_k * door_area * stop.opening_seconds / node_capacities[i])
-                temps[i] += factor * (ambient - temps[i])
+                old_air = temps[i]
+                old_coolant = heat_balance["coolant_extracted_j"]
+                delta = factor * (ambient - temps[i])
+                injected = delta * node_capacities[i]
+                package_change = 0.0
+                temps[i] += delta
                 for key in sorted(active):
                     if compartments[key] == i:
                         factor_p = 1 - exp(-settings.opening_h_w_m2_k * areas[key] *
                                            stop.opening_seconds / capacities[key])
-                        package_temps[key] += factor_p * (ambient - package_temps[key])
+                        old_package = package_temps[key]
+                        delta = factor_p * (ambient - old_package)
+                        injected += delta * capacities[key]
+                        package_temps[key] += delta
+                        package_change += (package_temps[key] - old_package) * capacities[key]
                         record_package(key, time, "opening")
                 cool(i, time)
+                heat_balance["openings_j"] += injected
+                residual = ((temps[i] - old_air) * node_capacities[i] + package_change - injected +
+                            (heat_balance["coolant_extracted_j"] - old_coolant))
+                if not isfinite(residual):
+                    raise IntegrationError("Balance de apertura no finito")
+                heat_balance["net_residual_j"] += residual
+                heat_balance["max_opening_residual_j"] = max(heat_balance["max_opening_residual_j"], abs(residual))
                 events.append({"type": "opening", "time": time.isoformat(), "stop_id": stop.id,
                                "compartment": i + 1, "duration_seconds": stop.opening_seconds,
                                "package_ids": unloading})
@@ -178,8 +230,8 @@ def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
     steps = 0
     while time < round_.end:
         steps += 1
-        if steps > 200000:
-            raise InputError("La ronda exige más de 200000 pasos; revise masas y parámetros térmicos")
+        if steps > MAX_INTEGRATION_STEPS:
+            raise IntegrationError("El integrador agotó su límite de pasos")
         next_event = min([s.arrival for s in round_.stops if s.arrival > time] + [round_.end])
         step = min(settings.max_step_seconds, (next_event - time).total_seconds())
         for i in range(2):
@@ -188,11 +240,15 @@ def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
         for key in active:
             step = min(step, 0.2 * capacities[key] / package_g[key])
         if step < 0.000001:
-            raise InputError("Paso térmico menor a un microsegundo; revise masas y parámetros")
+            raise IntegrationError("Paso térmico menor a un microsegundo")
         end = min(next_event, time + timedelta(seconds=step))
         step = (end - time).total_seconds()
         ambient = climate.temperature_at(time + (end - time) / 2)
         energy = [conductances[i] * (ambient - temps[i]) * step for i in range(2)]
+        exterior_j = sum(energy)
+        heat_balance["exterior_j"] += exterior_j
+        old_temps = tuple(temps)
+        old_coolant = heat_balance["coolant_extracted_j"]
         exchange = divider_g * (temps[1] - temps[0]) * step
         energy[0] += exchange
         energy[1] -= exchange
@@ -205,8 +261,15 @@ def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
         for i in range(2):
             temps[i] += energy[i] / node_capacities[i]
             cool(i, end)
+        internal_change = sum((temps[i] - old_temps[i]) * node_capacities[i] for i in range(2))
         for key in sorted(active):
             record_package(key, end, "step", previous[key], time)
+            internal_change += (package_temps[key] - previous[key]) * capacities[key]
+        residual = internal_change - exterior_j + (heat_balance["coolant_extracted_j"] - old_coolant)
+        if not isfinite(residual):
+            raise IntegrationError("Balance de energía no finito")
+        heat_balance["net_residual_j"] += residual
+        heat_balance["max_step_residual_j"] = max(heat_balance["max_step_residual_j"], abs(residual))
         record_compartments(end, "step")
         time = end
         handle_stops(time)
@@ -218,12 +281,13 @@ def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
             outcomes.append({"id": p.id, "priority": p.priority, "status": "pendiente",
                              "reason": pending[p.id], "thermal_checked": False})
         else:
+            margin = min(minimum[p.id] - p.min_c, p.max_c - maximum[p.id])
             outcomes.append({"id": p.id, "priority": p.priority, "compartment": compartments[p.id] + 1,
                 "status": "incumple_rango_termico" if p.id in violations else "entregado_en_rango",
                 "thermal_checked": True, "first_violation": violations.get(p.id),
                 "delivery_time": next(s.arrival.isoformat() for s in round_.stops if s.id == p.stop_id),
-                "min_observed_c": min(row["temperature_c"] for row in series[p.id]),
-                "max_observed_c": max(row["temperature_c"] for row in series[p.id])})
+                "min_observed_c": minimum[p.id], "max_observed_c": maximum[p.id],
+                "thermal_margin_c": margin, "near_limit": abs(margin) <= NEAR_LIMIT_C})
     successful = delivered - violations.keys()
     thermal_settings_dict = asdict(settings)
     if getattr(settings, "capacity_model", "fixed") == "fixed":
@@ -242,6 +306,12 @@ def evaluate_complete(round_, candidate, climate, catalog=None, settings=None):
                                        "opening_seconds": s.opening_seconds} for s in round_.stops]},
         "thermal_settings": thermal_settings_dict, "package_results": outcomes,
         "temperature_series": series, "compartment_series": compartment_series,
+        "trace": {"mode": ("capped" if dropped_points else "complete") if collect_trace else "none",
+                  "stored_points": trace_points, "omitted_step_points": dropped_points},
+        "integration_steps": steps, "heat_balance": heat_balance,
+        "thermal_margin_c": min((p["thermal_margin_c"] for p in outcomes if p["thermal_checked"]),
+                                default=None),
+        "thermal_margin_policy": {"bounds_inclusive": True, "warning_threshold_c": NEAR_LIMIT_C},
         "events": events,
         "coolant_energy": [{"compartment": i + 1, "initial_j": initial_energy[i],
                             "remaining_j": remaining[i], "consumed_j": initial_energy[i] - remaining[i],

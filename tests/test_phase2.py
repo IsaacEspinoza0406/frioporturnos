@@ -85,9 +85,12 @@ class Phase2Tests(unittest.TestCase):
         points += sum(map(len, reference["compartment_series"]))
         with patch("frioporturnos.thermal.MAX_TRACE_POINTS_PER_DESIGN", points):
             self.assertEqual(self.run_case(), reference)
-        with patch("frioporturnos.thermal.MAX_TRACE_POINTS_PER_DESIGN", points - 1):
-            with self.assertRaisesRegex(InputError, "demasiadas muestras"):
-                self.run_case()
+        with patch("frioporturnos.thermal.MAX_TRACE_POINTS_PER_DESIGN", 1):
+            limited = self.run_case()
+        self.assertEqual(limited["trace"]["mode"], "capped")
+        self.assertGreater(limited["trace"]["omitted_step_points"], 0)
+        for key in ("design_valid", "package_results", "events", "heat_balance", "thermal_margin_c"):
+            self.assertEqual(limited[key], reference[key])
 
     def test_catalog_identifiers_and_thickness(self):
         for c in (replace(self.c, body_material="inexistente"), replace(self.c, door1_mm=5)):
@@ -229,7 +232,10 @@ class Phase2Tests(unittest.TestCase):
     def test_opening_affects_departing_and_remaining_packages(self):
         p = self.r.packages[0]
         later = replace(p, id="LATER", stop_id="B", window_end=self.r.end)
-        r = replace(self.r, packages=(p, later))
+        # Con tres paradas, A y B prefieren C1; C permite probar que el
+        # pedido tardío sufre ambas aperturas de su propio compartimento.
+        stops = self.r.stops + (replace(self.r.stops[-1], id="C"),)
+        r = replace(self.r, stops=stops, packages=(p, later))
         c = replace(self.c, preferences={p.id: 1, later.id: 0})
         result = self.run_case(40, r=r, c=c)
         later_openings = [s for s in result["temperature_series"][later.id] if s["phase"] == "opening"]

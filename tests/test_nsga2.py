@@ -35,6 +35,22 @@ EXAMPLES = ROOT / "examples"
 class Nsga2UnitTests(unittest.TestCase):
     """Verify Pareto dominance, non-dominated sorting, and crowding distance mechanics."""
 
+    def test_nsga2_front_truncation_prefers_crowding_then_valid_fitness(self):
+        from frioporturnos.optimization import _nsga2_truncate_front
+
+        g = Genome((0.5,) * 9, ("MODELED_PIR",) * 3)
+        population = [
+            Trial(g, 1, -3.0, None, [], "negative"),
+            Trial(g, 2, 0.0, None, [], "zero"),
+            Trial(g, 3, 0.9, None, [], "high"),
+            Trial(g, 4, None, None, [], None),
+            Trial(g, 5, 0.9, None, [], "equal_later"),
+        ]
+        crowding = {i: 1.0 for i in range(len(population))}
+        self.assertEqual(_nsga2_truncate_front(population, range(5), crowding, 5), [2, 4, 1, 0, 3])
+        crowding[0] = 2.0
+        self.assertEqual(_nsga2_truncate_front(population, range(5), crowding, 2), [0, 2])
+
     def test_pareto_dominance_feasibility_rules(self):
         g = Genome((0.5,) * 9, ("MODELED_PIR",) * 3)
         valid_a = Trial(g, 1, 0.8, None, [], "id_a", violation_penalty=None, objectives=(95.0, 5000.0, 50.0))
