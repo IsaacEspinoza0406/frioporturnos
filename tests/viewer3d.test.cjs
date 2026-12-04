@@ -70,3 +70,11 @@ test('al cerrar la vista 3D se liberan recursos y el cierre es idempotente',()=>
  assert.equal(result.calls,1);assert.equal(result.empty,true);
  assert.match(source,/if\(!is3d\)disposeLayoutViewer\(\)/);
 });
+
+test('el resaltado de puertas identifica solo aperturas del instante seleccionado',()=>{
+ const at=viewer.clockValue('2025-01-01T10:02:00');
+ assert.deepEqual(viewer.doorsAt(design,at),[1]);
+ assert.deepEqual(viewer.doorsAt(design,at+1000),[]);
+ const both={events:[...design.events,{type:'opening',compartment:2,time:'2025-01-01T10:02:00'}]};
+ assert.deepEqual(viewer.doorsAt(both,at),[1,2]);
+});

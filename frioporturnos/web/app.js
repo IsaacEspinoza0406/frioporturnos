@@ -624,6 +624,7 @@ function updateDownload(){
 }
 async function init(){try{
  $('cancel-job').addEventListener('click',cancelJob);
+ $('download').addEventListener('keydown',e=>{if(e.key===' '&&$('download').href){e.preventDefault();$('download').click();}});
  $('view-new-result').addEventListener('click',()=>{$('job-monitor').hidden=true;setPanel('results',true);});
  $('dismiss-job').addEventListener('click',()=>{$('job-monitor').hidden=true;$('nav-'+panel).focus({preventScroll:true});});
  for(const key of ['editor','packages','vehicle','execute','results','catalog']) $('nav-'+key).addEventListener('click',()=>setPanel(key,true));

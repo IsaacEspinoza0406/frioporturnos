@@ -10,6 +10,10 @@
   for(const row of rows||[]){const t=clockValue(row.time);if(Number.isFinite(t)&&t<=time&&(!found||t>=found.time))found={time:t,value:row.temperature_c};}
   return found && Number.isFinite(found.value)?found.value:null;
  }
+ function doorsAt(design,time){
+  return [...new Set((design.events||[]).filter(e=>e.type==='opening'&&clockValue(e.time)===time)
+   .map(e=>e.compartment))].sort();
+ }
  function deliveryAt(design,id){const event=(design.events||[]).find(e=>e.type==='delivery'&&e.package_id===id);return event?clockValue(event.time):null;}
  function keys(design,scenario,mode){
   if(mode==='thermal')return ['Dentro de rango','Fuera de rango','Sin dato'];
@@ -59,8 +63,14 @@
    const c=design.candidate,{length:L,width:W,height:H}=c.exterior,b=c.body_mm/10,d=c.divider_mm/10,x=c.door1_mm/10+design.interiors_cm[0].length;
    // Aristas exteriores y divisor translúcido; sin techo ni paredes opacas que oculten la carga.
    const frame=new this.T.LineSegments(new this.T.EdgesGeometry(new this.T.BoxGeometry(L,H,W)),new this.T.LineBasicMaterial({color:0x9aa9a2}));frame.position.set(L/2,H/2,W/2);this.content.add(frame);
-   this.box([0,0,0],[L,W,Math.max(b,.2)],'#3d5551');
+   // Separación solo visual para que no se superpongan caras coplanares.
+   this.box([0,0,0],[L,W,Math.max(.001,b-.08)],'#3d5551');
    this.box([x,b,b],[Math.max(d,.2),design.interiors_cm[0].width,Math.min(design.interiors_cm[0].height,design.interiors_cm[1].height)],'#d3dfdd',{opacity:.3});
+   for(const door of doorsAt(design,time)){
+    const depth=(door===1?c.door1_mm:c.door2_mm)/10,space=design.interiors_cm[door-1];
+    this.box([door===1?0:L-depth,b,b],[depth,space.width,space.height],'#f0a45d',
+             {opacity:.30,edge:0xf0a45d});
+   }
    for(const p of design.coolant_reservations||[])this.box(geometry(design,p),p.size_cm,'#779db6',{edge:0x203d51});
    for(const p of packages){const delivered=deliveryAt(design,p.id);if(delivered!==null&&delivered<=time)continue;this.box(geometry(design,p),p.size_cm,describe(design,scenario,p,mode,time).color,{package:p});}
    this.draw();
@@ -68,7 +78,7 @@
   pickAt(event){const T=this.T,rect=this.renderer.domElement.getBoundingClientRect();const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1),this.camera);const hit=ray.intersectObjects(this.pick)[0];if(hit)this.onSelect(hit.object.userData.package.id);}
   dispose(){this.resizeObserver?.disconnect();this.controls.dispose();this.clear();this.renderer.dispose();this.container.replaceChildren();}
  }
- const api={Viewer,sampleAt,deliveryAt,describe,legend,geometry,clockValue};
+ const api={Viewer,sampleAt,deliveryAt,describe,legend,geometry,clockValue,doorsAt};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  root.FrioViewer3D=api;
 })(typeof window!=='undefined'?window:globalThis);
