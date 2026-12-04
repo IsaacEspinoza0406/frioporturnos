@@ -1,10 +1,10 @@
 {
-  "file": "272382ee3d3ed8fdeb5049cb3f054ec17c452e16618c5c1b1d8c93ab727f2878.json",
+  "file": "72550f9b9d78fa00efc30499456846ae9b08c5de5005452f44b7bb071e0eae7c.json",
   "metadata": {
     "capital": "Hermosillo",
     "capital_key": "26",
-    "content_sha256": "272382ee3d3ed8fdeb5049cb3f054ec17c452e16618c5c1b1d8c93ab727f2878",
-    "coverage_end_utc": "2025-04-16T23:00:00Z",
+    "content_sha256": "72550f9b9d78fa00efc30499456846ae9b08c5de5005452f44b7bb071e0eae7c",
+    "coverage_end_utc": "2025-07-16T23:00:00Z",
     "coverage_start_utc": "2025-04-14T00:00:00Z",
     "derived_from_sha256": "d8bd551969e4445fe88a3cac6436603def634ca0635ada1042512020b52acc82",
     "entity": "Sonora",
@@ -16,12 +16,12 @@
     "longitude": -110.9559,
     "model": "ERA5",
     "nature": "historical_reanalysis",
-    "period_end": "2025-04-16T23:00:00Z",
+    "period_end": "2025-07-16T23:00:00Z",
     "period_start": "2025-04-14T00:00:00Z",
     "provider": "Open-Meteo Historical Weather API",
     "request_url": "https://archive-api.open-meteo.com/v1/archive?latitude=29.0729&longitude=-110.9559&start_date=2020-01-01&end_date=2026-11-24&hourly=temperature_2m&timezone=GMT&temperature_unit=celsius&models=era5",
     "retrieved_at_utc": "2026-11-30T01:47:23.744515Z",
-    "snapshot_description": "Extracto horario sin modificar de los datos históricos descargados; conserva la solicitud original.",
+    "snapshot_description": "Extracto horario sin modificar de la descarga original; cambia la cobertura.",
     "source": "Open-Meteo Historical Weather API · ERA5",
     "source_url": "https://archive-api.open-meteo.com/v1/archive",
     "time_basis": "utc",
@@ -30,5 +30,5 @@
     "variable": "temperature_2m"
   },
   "schema_version": 1,
-  "sha256": "272382ee3d3ed8fdeb5049cb3f054ec17c452e16618c5c1b1d8c93ab727f2878"
+  "sha256": "72550f9b9d78fa00efc30499456846ae9b08c5de5005452f44b7bb071e0eae7c"
 }

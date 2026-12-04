@@ -74,8 +74,8 @@ class CapitalCustomClimateTests(unittest.TestCase):
         self.assertEqual(len({entry["entity"] for entry in entries}), 32)
         self.assertTrue(all(entry["id"].startswith("mx-") for entry in entries))
         by_id = {entry["id"]: entry for entry in entries}
-        self.assertEqual({key for key, entry in by_id.items() if entry["downloaded"]}, {"mx-15", "mx-26"})
-        for key in ("mx-15", "mx-26"):
+        self.assertEqual({key for key, entry in by_id.items() if entry["downloaded"]}, {"mx-01", "mx-05", "mx-15", "mx-26"})
+        for key in ("mx-01", "mx-05", "mx-15", "mx-26"):
             self.assertEqual(by_id[key]["source_kind"], "bundled")
         self.assertFalse(by_id["mx-02"]["downloaded"])
         self.assertIsNone(by_id["mx-02"]["source_kind"])

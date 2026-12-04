@@ -38,10 +38,13 @@ def _scenario(key, pair, title, objective, change, observe, request, category="s
 def _build():
     rows = []
     a = _base()
-    b = deepcopy(a); b["round"]["packages"][0]["window_end"] = "2025-04-15T10:50"
+    for package in a["round"]["packages"][1:]:
+        package["window_end"] = "2025-04-15T12:00"
+    b = deepcopy(a)
+    b["round"]["stops"][0]["arrival"] = "2025-04-15T11:45"
     rows.extend([
-        _scenario("horario-compatible", "01 · Horario", "Ventana compatible", "Observar un pedido dentro del horario de recepción.", "Todos admiten la llegada de las 11:00.", "Compara los pedidos pendientes por horario.", a),
-        _scenario("horario-incompatible", "01 · Horario", "Ventana incompatible", "Identificar un pedido pendiente por horario.", "Pedido-01 recibe solo hasta las 10:50.", "Compara los pedidos pendientes por horario.", b),
+        _scenario("horario-compatible", "01 · Horario", "Ventana compatible", "Observar un pedido dentro del horario de recepción.", "Llegada de referencia a las 11:00; todos reciben.", "Compara los pedidos pendientes por horario.", a),
+        _scenario("horario-incompatible", "01 · Horario", "Ventana incompatible", "Identificar un pedido pendiente por horario.", "Solo cambia la llegada a las 11:45; Pedido-01 recibe hasta las 11:30.", "Compara los pedidos pendientes por horario.", b),
     ])
     a = _base(8)
     b = deepcopy(a); b["round"]["vehicle"]["max_loaded_mass_kg"] = 40
@@ -57,9 +60,14 @@ def _build():
     ])
     a = _base(); a["climate"] = "mx-15"
     b = deepcopy(a); b["climate"] = "mx-26"
+    warm = deepcopy(a); warm["climate"] = "mx-05"
     rows.extend([
         _scenario("clima-toluca", "04 · Clima", "Referencia en Toluca", "Comparar dos perfiles históricos de capitales.", "Toluca, 15 de abril de 2025.", "Consulta el perfil y compara resultados sin afirmar un cambio garantizado.", a),
-        _scenario("clima-hermosillo", "04 · Clima", "Referencia en Hermosillo", "Comparar dos perfiles históricos de capitales.", "Hermosillo, misma fecha y horario local.", "Consulta el perfil y compara resultados sin afirmar un cambio garantizado.", b),
+        _scenario("clima-tuxtla", "04 · Clima", "Referencia cálida en Tuxtla Gutiérrez",
+                  "Comparar con Toluca sin cambiar los horarios locales ni UTC.",
+                  "Misma fecha y zona America/Mexico_City; cambia la serie ERA5.",
+                  "Compara temperaturas, costo, masa y completitud, aunque se entreguen los mismos pedidos.", warm),
+        _scenario("clima-hermosillo", "04 · Clima", "Referencia en Hermosillo", "Comparar dos perfiles históricos de capitales.", "Alternativa con otra zona horaria: conserva el reloj local, no el UTC.", "Consulta el perfil y compara resultados sin afirmar un cambio garantizado.", b),
     ])
     a = _base()
     b = deepcopy(a)

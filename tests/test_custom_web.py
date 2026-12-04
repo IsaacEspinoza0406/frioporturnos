@@ -179,11 +179,12 @@ class CustomHTTPTests(unittest.TestCase):
     def test_prepared_catalog_is_available_without_any_climate_download(self):
         status, data = self.request("/api/options")
         self.assertEqual(status, 200)
-        self.assertEqual(len(data["prepared_scenarios"]), 17)
-        self.assertEqual(len({item["id"] for item in data["prepared_scenarios"]}), 17)
+        self.assertEqual(len(data["prepared_scenarios"]), 18)
+        self.assertEqual(len({item["id"] for item in data["prepared_scenarios"]}), 18)
         for item in data["prepared_scenarios"]:
             self.assertTrue(item["objective"])
-            self.assertIn(item["request"]["climate"], [c["id"] for c in data["custom_climates"]])
+            self.assertIn(item["request"]["climate"], [c["id"] for c in data["custom_climates"]
+                                                      if c["downloaded"]])
 
     def test_climate_updates_are_not_exposed_by_the_web_server(self):
         for path, data in (("/api/climates/update", {"climate": "all"}),

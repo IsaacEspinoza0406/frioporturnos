@@ -26,13 +26,15 @@ class BundledClimateTests(unittest.TestCase):
     @patch("socket.create_connection", side_effect=AssertionError("Red no disponible en la prueba"))
     @patch("socket.socket.connect", side_effect=AssertionError("Red no disponible en la prueba"))
     def test_prepared_pair_runs_offline_with_real_distinct_local_profiles(self, _connect, _create, _dns):
-        profiles = []
-        for scenario in ("clima-toluca", "clima-hermosillo"):
+        profiles, schedules, initial = [], [], []
+        for scenario in ("clima-toluca", "clima-tuxtla"):
             request = get_scenario(scenario)["request"]
             request["budget"] = 2
             request["population"] = 2
             run = custom.build_custom_context(request)
             climate = run.context.climate
+            r = run.context.round
+            schedules.append((r.departure, r.end, r.stops, r.packages, r.vehicle, run.parameters))
             self.assertEqual(climate.metadata["nature"], "historical_reanalysis")
             self.assertEqual(climate.metadata["model"], "ERA5")
             self.assertIn("derived_from_sha256", climate.metadata)
@@ -40,10 +42,13 @@ class BundledClimateTests(unittest.TestCase):
             profiles.append(climate.values[instant])
             report = run_search(run.context, parameters=run.parameters)
             self.assertEqual(report["evaluations_performed"], 2)
+            initial.append([x["genome"] for x in report["evaluation_log"]])
         self.assertNotEqual(profiles[0], profiles[1])
+        self.assertEqual(*schedules)
+        self.assertEqual(*initial)
         options = {item["id"]: item for item in custom.custom_options()}
         self.assertEqual(options["mx-15"]["source_kind"], "bundled")
-        self.assertTrue(options["mx-26"]["downloaded"])
+        self.assertTrue(all(options[key]["downloaded"] for key in ("mx-01", "mx-05", "mx-26")))
 
     def test_present_broken_local_pointer_is_not_hidden_by_bundle(self):
         directory = Path(self.tmp.name) / "15"
