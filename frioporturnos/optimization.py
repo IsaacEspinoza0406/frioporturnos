@@ -285,57 +285,37 @@ def compute_crowding_distances(
     population: Sequence[Trial],
     front_indices: Sequence[int],
 ) -> dict[int, float]:
-    """Compute Deb's crowding distance for individuals within a Pareto front."""
-    m = len(front_indices)
-    if m == 0:
-        return {}
-    if m <= 2:
-        return {idx: float("inf") for idx in front_indices}
+    """Distancia de Deb; un eje sin variación no tiene extremos.
 
-    distances: dict[int, float] = {idx: 0.0 for idx in front_indices}
-
-    sample = population[front_indices[0]]
+    En un extremo empatado se conserva un representante (primera evaluación)
+    y la distancia interna se reparte entre los empatados. El identificador
+    de evaluación es estable al reordenar una población.
+    """
+    distances = dict.fromkeys(front_indices, 0.0)
+    if not distances:
+        return distances
+    sample = population[next(iter(distances))]
     if sample.objectives is not None:
-        for obj_idx in range(3):
-            sorted_front = sorted(
-                front_indices,
-                key=lambda idx: population[idx].objectives[obj_idx],  # type: ignore[index]
-            )
-            distances[sorted_front[0]] = float("inf")
-            distances[sorted_front[-1]] = float("inf")
-
-            val_min = population[sorted_front[0]].objectives[obj_idx]  # type: ignore[index]
-            val_max = population[sorted_front[-1]].objectives[obj_idx]  # type: ignore[index]
-            obj_range = val_max - val_min
-
-            if obj_range > 1e-12:
-                for k in range(1, m - 1):
-                    prev_val = population[sorted_front[k - 1]].objectives[obj_idx]  # type: ignore[index]
-                    next_val = population[sorted_front[k + 1]].objectives[obj_idx]  # type: ignore[index]
-                    dist_contrib = abs(next_val - prev_val) / obj_range
-                    if distances[sorted_front[k]] != float("inf"):
-                        distances[sorted_front[k]] += dist_contrib
+        axes = [{i: population[i].objectives[k] for i in distances} for k in range(3)]
     else:
-        sorted_front = sorted(
-            front_indices,
-            key=lambda idx: (
-                population[idx].violation_penalty
-                if population[idx].violation_penalty is not None
-                else 1e9
-            ),
-        )
-        distances[sorted_front[0]] = float("inf")
-        distances[sorted_front[-1]] = float("inf")
-        pen_min = population[sorted_front[0]].violation_penalty or 0.0
-        pen_max = population[sorted_front[-1]].violation_penalty or 0.0
-        pen_range = pen_max - pen_min
-        if pen_range > 1e-12:
-            for k in range(1, m - 1):
-                prev_p = population[sorted_front[k - 1]].violation_penalty or 0.0
-                next_p = population[sorted_front[k + 1]].violation_penalty or 0.0
-                if distances[sorted_front[k]] != float("inf"):
-                    distances[sorted_front[k]] += abs(next_p - prev_p) / pen_range
+        axes = [{i: (population[i].violation_penalty if population[i].violation_penalty is not None
+                     else float("inf")) for i in distances}]
 
+    for axis in axes:
+        groups: dict[float, list[int]] = {}
+        for i, value in axis.items():
+            groups.setdefault(value, []).append(i)
+        values = sorted(groups)
+        span = values[-1] - values[0]
+        if not finite_number(span) or span <= 1e-12:
+            continue
+        for value in (values[0], values[-1]):
+            i = min(groups[value], key=lambda i: population[i].evaluation)
+            distances[i] = float("inf")
+        for j, value in enumerate(values[1:-1], 1):
+            gap = (values[j + 1] - values[j - 1]) / span
+            for i in groups[value]:
+                distances[i] += gap / len(groups[value])
     return distances
 
 
