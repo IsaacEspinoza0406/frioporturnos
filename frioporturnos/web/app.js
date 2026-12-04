@@ -313,9 +313,10 @@ function renderComparison(){
  if(!comparison)return;
  const summary=view.report.summary;
  const pareto=view.report.runs.some(r=>r.parameters.algorithm_variant==='nsga2');
- $('comparison-table').innerHTML=table(['Semilla','Método',pareto?'Aptitud del primer representante':'Mejor aptitud','Evaluaciones','Válidos distintos'],summary.map(r=>[esc(r.seed),r.method==='genetic'?'AG':'Aleatoria',num(r.best_fitness,6),esc(r.evaluations),esc(r.distinct_valid_designs)]));
+ const observed=r=>Object.hasOwn(r,'best_observed_fitness')?r.best_observed_fitness:r.best_fitness;
+ $('comparison-table').innerHTML=table(['Semilla','Método',pareto?'Aptitud del primer representante':'Aptitud del primer finalista','Mejor aptitud observada','Evaluaciones','No evaluadas','Válidos distintos'],summary.map(r=>[esc(r.seed),r.method==='genetic'?'AG':'Aleatoria',num(r.best_fitness,6),num(observed(r),6),esc(r.evaluations),r.not_evaluated==null?'—':esc(r.not_evaluated),esc(r.distinct_valid_designs)]));
  const winners=[];
- for(const seed of view.report.seeds){const rows=summary.filter(r=>r.seed===seed),a=rows.find(r=>r.method==='genetic')?.best_fitness,b=rows.find(r=>r.method==='random')?.best_fitness;
+ for(const seed of view.report.seeds){const rows=summary.filter(r=>r.seed===seed),a=observed(rows.find(r=>r.method==='genetic')||{}),b=observed(rows.find(r=>r.method==='random')||{});
   winners.push(`Semilla ${seed}: ${a==null&&b==null?'sin soluciones':a==null?'gana aleatoria':b==null?'gana AG':a===b?'empate':a>b?'gana AG':'gana aleatoria'}`);}
  $('comparison-message').textContent=view.report.runs.some(r=>r.parameters.algorithm_variant==='nsga2') ? 'NSGA-II muestra compromisos entre objetivos; no existe un ganador universal. Ambos métodos usan el mismo presupuesto y escenario.' : winners.join(' · ')+'. Cada método usa el mismo presupuesto, escenario, pesos y referencias.';
 }
@@ -325,6 +326,8 @@ const diagnosticGroups={
   thermal:['Desviación térmica','Revisa las temperaturas y los límites de los pedidos.'],
   no_loaded_packages:['Ningún pedido cargado','Revisa dimensiones, masa máxima y ventanas de recepción.'],
   physical_design:['Configuración física fuera de los límites','Revisa el espacio de carga, la masa máxima y el refrigerante disponible.'],
+  unloading:['Descarga conservadora no verificada','Consulta puerta, parada, pedido y causa en el informe; no prueba imposibilidad física.'],
+  integration_not_evaluated:['Integración no evaluada','No se completó el cálculo térmico; no se clasifica la factibilidad física.'],
   other:['Otra restricción','Consulta los detalles del informe descargable.'],
 };
 function summarizeConstraints(report){
@@ -333,7 +336,7 @@ function summarizeConstraints(report){
   if(row.valid) continue;
   const categories=new Set((row.constraints||[]).map(({type,reason})=>{
    if(type==='thermal_range')return reason==='calor'?'hot':reason==='frio'?'cold':'thermal';
-   return type==='no_loaded_packages'||type==='physical_design'?type:'other';
+   return ['no_loaded_packages','physical_design','unloading','integration_not_evaluated'].includes(type)?type:'other';
   }));
   for(const category of categories) counts.set(category,(counts.get(category)||0)+1);
  }
@@ -345,12 +348,13 @@ function renderNoSolutions(report){
  box.replaceChildren();
  if(box.hidden)return;
  const message=document.createElement('p');
- message.textContent=`No se encontraron diseños válidos en ${report.evaluations_performed} evaluaciones. No es un error ni prueba que no exista un diseño viable.`;
+ message.textContent=report.valid_evaluations>0?'No se pudo materializar un finalista verificable; consulta el registro.':
+  `No se mostraron finalistas en ${report.evaluations_performed} intentos (${report.not_evaluated??0} no evaluados). Esto no prueba que no exista un diseño viable.`;
  box.append(message);
  const reasons=summarizeConstraints(report);
  if(!reasons.length)return;
  const note=document.createElement('p');
- note.textContent='Restricciones observadas. Una misma evaluación puede aparecer en más de una causa.';
+ note.textContent='Restricciones y fallos de integración observados. Un intento puede aparecer en más de una causa.';
  const list=document.createElement('ul');
  for(const [key,count] of reasons){
   const [label,tip]=diagnosticGroups[key];
@@ -362,8 +366,11 @@ function renderNoSolutions(report){
 }
 function selectRun(){
  run=runs[Number($('run-selector').value)];selection='0';
- $('run-summary').textContent=run.finalists.length?(run.finalists.length===1?'1 diseño finalista.':`${run.finalists.length} diseños finalistas · ${run.parameters.algorithm_variant==='nsga2'?'alternativas no dominadas':'mejor puntuación primero'}.`):'';
- $('search-diagnostics').textContent=`${run.evaluations_performed} evaluaciones · ${run.valid_evaluations} válidas · ${run.distinct_valid_designs} diseños válidos distintos. ${run.message}${view.elapsed_seconds!=null?' Duración: '+num(view.elapsed_seconds,2)+' s.':''}`;
+ const count=run.finalists_shown??run.finalists.length, missing=run.missing_finalists??3-count;
+ const display=count===0?'Sin finalistas':count<3?'Selección parcial':'Selección completa';
+ const representative=run.parameters.algorithm_variant==='nsga2'?'Primer representante del frente':'Primer finalista';
+ $('run-summary').textContent=`${display}: ${count} de 3. ${missing?`Faltan ${missing}. `:''}${count?`${representative}: ${num(run.finalists[0].fitness,6)}. `:''}${Object.hasOwn(run,'best_observed_fitness')?`Mejor aptitud observada: ${num(run.best_observed_fitness,6)}.`:''}`;
+ $('search-diagnostics').textContent=`${run.evaluations_performed} intentos: ${run.valid_evaluations} válidos, ${run.invalid_evaluations} inválidos, ${run.not_evaluated??'—'} no evaluados · ${run.distinct_valid_designs} válidos distintos · ${run.duplicate_genome_evaluations} duplicados. ${run.trace_reevaluations!=null?`Reevaluaciones de trazas (fuera del presupuesto): ${run.trace_reevaluations}. `:''}${view.elapsed_seconds!=null?'Duración: '+num(view.elapsed_seconds,2)+' s.':''}`;
  const f=run.fitness_settings;
  $('fitness-description').textContent=`Aptitud = ${f.completeness_weight} × completitud/100 − ${f.cost_weight} × costo/${f.cost_reference_mxn} MXN − ${f.mass_weight} × masa/${f.mass_reference_kg} kg. Modelo académico; mayor aptitud es mejor.`;
  const p=run.parameters, genes=run.search_space?.real_gene_names||[];
@@ -395,6 +402,11 @@ function renderReference(){
 function selectDesign(){
  selection=$('design-selector').value;design=selection==='reference'?view.reference:run.finalists[Number(selection)]?.evaluation;if(!design)return;
  const e=design,c=e.candidate;
+ const unload=e.unloading;
+ $('unloading-note').textContent=unload?.valid?'Abertura ideal, barrido axial libre y apoyo de la carga restante en cada retiro. Sin reordenar las paradas ni recolocar pedidos.':'Este informe no contiene evidencia de descarga con el criterio actual.';
+ $('unloading-sequence').innerHTML=unload?.valid?table(['Orden','Parada','Puerta','Pedido','Paso','Pedidos restantes','Apoyo mínimo (%)'],
+  unload.removals.map((x,i)=>[i+1,esc(x.stop_id),'C'+esc(x.door),esc(x.package_id),x.aperture_clear&&x.sweep_clear?'Libre':'No verificado',
+   esc(x.support.remaining_count),x.support.min_fraction==null?'—':num(100*x.support.min_fraction,1)])):'';
  $('metrics').innerHTML=[['Estado del diseño',e.design_valid?'Válido':'Inválido'],['Pedidos que cumplen',`${e.completed_count} de ${e.requested_count}`],['Pedidos pendientes',e.pending.length],['Costo estimado',num(e.accounting.cost_mxn)+' MXN'],['Masa al salir',num(e.loaded_mass_kg,2)+' kg']].map(([label,value])=>`<div class="metric"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('');
  $('design-description').innerHTML=`<div class="config-grid"><p><strong>Exterior L × W × H:</strong> ${[c.exterior.length,c.exterior.width,c.exterior.height].map(v=>num(v,3)).join(' × ')} cm</p><p><strong>Costo académico:</strong> ${num(e.accounting.cost_mxn)} MXN</p><p><strong>Materiales cuerpo / puerta 1 / puerta 2:</strong> ${[c.body_material,c.door1_material,c.door2_material].map(esc).join(' / ')}</p><p><strong>Espesores cuerpo / puertas / divisor:</strong> ${[c.body_mm,c.door1_mm,c.door2_mm,c.divider_mm].map(v=>num(v,3)).join(' / ')} mm</p><p><strong>Divisor:</strong> ${num(c.divider_fraction,6)} (${num(100*c.divider_fraction)} % del largo útil para C1)</p><p><strong>Refrigerante C1 / C2:</strong> ${c.coolant.map(r=>num(r.mass_kg,4)).join(' / ')} kg</p></div><p class="muted">Cumplimiento según prioridad: ${num(e.thermal_weighted_completeness_pct)} %. Pedidos que cumplen (porcentaje simple): ${num(100*e.completed_count/e.requested_count)} %. Cobertura preliminar: ${num(e.preliminary_weighted_coverage_pct)} %. Masa de paquetes: ${num(e.loaded.reduce((s,p)=>s+p.mass_kg,0),3)} kg; la masa total incluye contenedor y refrigerante. ${esc(selection==='reference'?view.reference_note:'Dimensiones sin redondeo ni reparación posterior disponibles en el JSON.')}</p>`;
  const bases=[...new Set(e.loaded.map(p=>p.origin_cm[2]))].sort((a,b)=>a-b);
@@ -449,6 +461,9 @@ function configureViewerTime(e){
  const ref=e.round_reference||view.scenario,start=FrioViewer3D.clockValue(ref.departure),end=FrioViewer3D.clockValue(ref.end);
  viewerStart=Number.isFinite(start)?start:0;viewerTime=viewerStart;
  const slider=$('viewer-time');slider.min=0;slider.max=Math.max(0,Math.ceil((end-viewerStart)/1000))||0;slider.value=0;slider.disabled=!Number.isFinite(start)||!Number.isFinite(end)||end<start;
+ setOptions('viewer-stop',[['','Desde la salida'],...(ref.stops||[]).map(s=>[
+  String(Math.max(0,Math.round((FrioViewer3D.clockValue(s.arrival)-viewerStart)/1000))),
+  `${s.id} · ${climateClock(s.arrival,e.climate_profile||climateMeta())}`])],'');
 }
 function layoutColor(e,p){return FrioViewer3D.describe(e,view.scenario,p,$('layout-color').value,viewerTime).color;}
 function renderLegend(e){
@@ -488,7 +503,7 @@ function renderLayout(){
  const is3d=$('layout-view').value==='3d';if(!is3d)disposeLayoutViewer();$('viewer3d').hidden=!is3d;$('viewer-controls').hidden=!is3d;$('layout').hidden=is3d;
  renderLegend(e);
  if(is3d){
-  if(renderViewer(e,packages))$('layout-caption').textContent='Geometría simulada: los pedidos entregados se ocultan en el momento de su evento, sin recalcular el soporte de la carga restante. El color térmico usa la última muestra disponible y no certifica el estado real.';
+  if(renderViewer(e,packages))$('layout-caption').textContent='Geometría simulada: los pedidos entregados se ocultan en el momento de su evento, sin animar una trayectoria. El orden y apoyo validados están en la tabla de descarga. El color térmico usa la última muestra disponible y no certifica el estado real.';
   $('placements').innerHTML=table(['Pedido','C','Origen X, Y, Z (cm)','Dimensiones orientadas L, W, H (cm)'],e.loaded.map(p=>[esc(p.id),esc(p.compartment),p.origin_cm.map(v=>num(v,3)).join(', '),p.size_cm.map(v=>num(v,3)).join(' × ')]));updateDownload();return;
  }
  if($('layout-view').value==='isometric'){
@@ -578,11 +593,14 @@ function chart(target,curves,{xLabel='Evaluaciones',yLabel='Aptitud',timeAxis=fa
 function renderThermal(){
  const id=$('package-selector').value,p=design.package_results.find(p=>p.id===id),definition=view.scenario.packages.find(p=>p.id===id);
  if(!p||!definition){$('thermal-chart').replaceChildren();$('thermal-note').textContent='No hay paquetes cargados para graficar.';updateDownload();return;}
- const rows=design.temperature_series[id].filter(row=>row.time<=p.delivery_time),violation=p.first_violation;
+ const rows=(design.temperature_series[id]||[]).filter(row=>row.time<=p.delivery_time),violation=p.first_violation;
+ const maxStep=design.thermal_settings?.max_step_seconds??60, capped=design.trace?.mode==='capped';
+ const points=rows.flatMap((row,i)=>{const x=stamp(row.time),prev=i>0?stamp(rows[i-1].time):x;
+  return capped&&x-prev>maxStep*1000+1?[{x:(prev+x)/2,y:null},{x,y:row.temperature_c}]:[{x,y:row.temperature_c}];});
  const events=design.events.filter(e=>e.type==='opening'&&e.compartment===p.compartment&&e.time<=p.delivery_time);
  const meta=design.climate_profile||climateMeta(),timeZone=meta.time_basis==='utc'?meta.timezone:'UTC';
- $('thermal-note').textContent=`${id} · C${p.compartment} · rango [${definition.min_c}, ${definition.max_c}] °C · entrega ${climateClock(p.delivery_time,meta)}. Aperturas: ${events.map(e=>climateClock(e.time,meta)+' ('+e.duration_seconds+' s)').join(', ')||'ninguna'}. ${violation?`Primera desviación por ${violation.reason}: ${climateClock(violation.time,meta)}; detectada a ${climateClock(violation.detected_at,meta)} con ${num(violation.temperature_c,3)} °C.`:'Conserva ambos límites desde la salida hasta la entrega.'}`;
- chart('thermal-chart',[{label:id,color:'#f2f2f2',values:rows.map(row=>({x:stamp(row.time),y:row.temperature_c}))}],{
+ $('thermal-note').textContent=`${id} · C${p.compartment} · rango [${definition.min_c}, ${definition.max_c}] °C · entrega ${climateClock(p.delivery_time,meta)}. Aperturas: ${events.map(e=>climateClock(e.time,meta)+' ('+e.duration_seconds+' s)').join(', ')||'ninguna'}. ${violation?`Primera desviación por ${violation.reason}: ${climateClock(violation.time,meta)}; detectada a ${climateClock(violation.detected_at,meta)} con ${num(violation.temperature_c,3)} °C.`:'Conserva ambos límites desde la salida hasta la entrega.'} ${p.thermal_margin_c==null?'':`Margen mínimo ${num(p.thermal_margin_c,3)} °C.`} ${p.near_limit?'Resultado marginal: sensible al paso numérico.':''} ${capped?'Vista recortada; el informe conserva extremos y permite regenerar la traza íntegra.':''}`;
+ chart('thermal-chart',[{label:id,color:'#f2f2f2',values:points}],{
   xLabel:'Hora local · '+climateDate(p.delivery_time,meta),yLabel:'Temperatura °C',timeAxis:true,timeZone,
   horizontal:[{y:definition.min_c},{y:definition.max_c}],
   vertical:[...events.map(e=>({x:stamp(e.time),color:'#bdbdbd',label:`Apertura C${e.compartment} ${climateClock(e.time,meta)} · ${e.duration_seconds} s`})),{x:stamp(p.delivery_time),color:'#eeeeee',label:'Entrega '+climateClock(p.delivery_time,meta)}],
@@ -627,7 +645,7 @@ async function init(){try{
  $('run-form').addEventListener('submit',e=>{e.preventDefault();execute('genetic');});$('compare-button').addEventListener('click',()=>execute('compare'));
  $('run-selector').addEventListener('change',selectRun);$('design-selector').addEventListener('change',selectDesign);
  $('layer-selector').addEventListener('change',renderLayout);$('layout-view').addEventListener('change',renderLayout);$('package-selector').addEventListener('change',()=>{renderThermal();if(design)updateViewerDetails($('package-selector').value);});
- $('layout-color').addEventListener('change',renderLayout);$('viewer-time').addEventListener('input',renderLayout);$('viewer-reset').addEventListener('click',()=>layoutViewer?.reset());
+ $('layout-color').addEventListener('change',renderLayout);$('viewer-time').addEventListener('input',renderLayout);$('viewer-stop').addEventListener('change',()=>{$('viewer-time').value=$('viewer-stop').value||0;renderLayout();});$('viewer-reset').addEventListener('click',()=>layoutViewer?.reset());
  try{
   roundEditor.init(options,await api('/api/catalog'),request=>startJob(request,'custom'));
   customReady=true;
