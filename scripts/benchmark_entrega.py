@@ -27,6 +27,8 @@ def main():
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--evaluation-reps", type=int, default=12)
     parser.add_argument("--run-reps", type=int, default=5)
+    parser.add_argument("--direct-sample", type=int, choices=range(1, 9), default=1,
+                        help="1 reproduce el candidato exacto de auditoría; otros son la misma secuencia aleatoria")
     args = parser.parse_args()
     if min(args.evaluation_reps, args.run_reps) < 1:
         parser.error("Se requiere al menos una repetición de cada medición")
@@ -51,7 +53,9 @@ def main():
         custom.CLIMATE_STORE = Path(scratch) / "no-perfiles-locales"
         run = custom.build_custom_context(request)
     ctx = run.context
-    candidate = ctx.space.decode(ctx.space.sample(random.Random(41)))
+    rng = random.Random(41)
+    direct_genomes = [ctx.space.sample(rng) for _ in range(args.direct_sample)]
+    candidate = ctx.space.decode(direct_genomes[-1])
 
     def evaluate():
         try:
@@ -70,7 +74,8 @@ def main():
     run_stats = [{"method": r["method"], "search_calls": r["evaluations_performed"],
                   "valid": r["valid_evaluations"], "duplicates": r["duplicate_genome_evaluations"],
                   "not_evaluated": r.get("not_evaluated", 0), "trace_calls": r.get("trace_reevaluations", 0),
-                  "constraint_counts": r["constraint_counts"], "finalists": [
+                  "constraint_counts": r["constraint_counts"],
+                  "finalist_evaluations": [f["found_at_evaluation"] for f in r["finalists"]], "finalists": [
                       {k: f["evaluation"][k] for k in ("loaded_count", "completed_count", "loaded_mass_kg",
                                                        "thermal_weighted_completeness_pct")} |
                       {"cost_mxn": f["evaluation"]["accounting"]["cost_mxn"], "fitness": f["fitness"]}
@@ -78,7 +83,8 @@ def main():
     encoded = json.dumps(out).encode()
     print(json.dumps({"python": platform.python_version(), "host": platform.platform(),
                       "request_sha256": hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest(),
-                      "context_sha256": ctx.fingerprint, "direct": direct, "evaluate": evaluations,
+                      "context_sha256": ctx.fingerprint, "direct_sample": args.direct_sample,
+                      "direct": direct, "evaluate": evaluations,
                       "comparison": runs, "comparison_bytes": len(encoded), "runs": run_stats},
                      ensure_ascii=False, indent=2))
 

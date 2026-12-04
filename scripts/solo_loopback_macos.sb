@@ -1,0 +1,5 @@
+(version 1)
+(allow default)
+; Conserva IPC local de Chrome. Deniega tanto TCP como UDP hacia IP no local.
+(deny network-outbound (remote ip "*:*"))
+(allow network-outbound (remote ip "localhost:*"))

@@ -1,4 +1,6 @@
-# Revisión de aceptación y ensayo local
+# Revisión histórica de aceptación y ensayo local
+
+> Evidencia histórica. La candidata actual y sus verificaciones están en la [matriz de entrega](matriz-entrega-local.md).
 
 Revisión del 30 de noviembre de 2026 sobre la rama `codex/frioporturnos-demo-final`, base de revisión `a50cab0`. Los resultados no son una certificación física ni una garantía de optimalidad. Los perfiles climáticos son datos locales externos a Git; los resultados pueden variar con sus versiones.
 

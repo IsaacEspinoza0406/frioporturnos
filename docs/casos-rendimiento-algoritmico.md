@@ -3,10 +3,10 @@
 > **Resultados históricos, no verificados con el evaluador actual.** Las cifras y
 > comparaciones de esta guía corresponden a pruebas anteriores a los cambios de
 > asignación, soporte y empaque. Se conservan como registro, no como resultados
-> reproducidos ni garantías para la versión actual. Ejecuta de nuevo cada caso
-> antes de citar cifras o atribuir ventajas a un método. Los perfiles incluidos
-> para el par climático solo cubren abril de 2025: estos casos requieren
-> perfiles locales con cobertura de sus fechas y capitales.
+> reproducidos ni garantías para la versión actual. Los tres presets sí pueden
+> ejecutarse con los extractos incluidos; las series de origen completas y las
+> huellas históricas se conservaron fuera del kit. Para mediciones vigentes usa
+> [la evidencia de la candidata](evidencia-candidata.md).
 
 Estos tres casos quedan integrados en la interfaz web dentro de **Ejecutar → Configuraciones para comparar → `08 · Rendimiento algorítmico`** y cubren tres mecanismos de búsqueda distintos con datos locales verificados.
 

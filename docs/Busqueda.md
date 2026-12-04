@@ -189,7 +189,7 @@ Un candidato $A$ domina a $B$ ($A \prec B$) según las reglas rigurosas de Deb:
 
 ### 3. Ordenamiento rápido no dominado y distancia de agolpamiento
 - **Partición en frentes de Pareto ($F_0, F_1, \dots$):** Algoritmo $O(M N^2)$ que descompone la población combinada $R_t = P_t \cup Q_t$ ($2N$ individuos) en capas jerárquicas de no dominancia.
-- **Distancia de agolpamiento (*Crowding Distance*):** En cada frente, las soluciones frontera extrema reciben distancia $\infty$, mientras que los puntos interiores reciben la distancia euclidiana normalizada entre sus vecinos adyacentes en el espacio tridimensional de objetivos.
+- **Distancia de agolpamiento (*Crowding Distance*):** La distancia suma separaciones normalizadas vecino a vecino por objetivo; no es euclidiana. El eje constante no aporta distancia ni extremos. Si hay un extremo empatado, solo la primera evaluación del grupo recibe $\infty$ por ese eje. La contribución interior se reparte entre individuos con el mismo valor; permutar el registro no cambia esas distancias.
 - **Operador de comparación agolpada ($\prec_n$):** En los torneos de selección, se prefiere menor rango de frente; a igual rango, mayor distancia de agolpamiento.
 
 ### 4. Selección ambiental elitista generacional $(\mu + \lambda)$
@@ -226,10 +226,37 @@ bloque rígido portante o con bandeja portante: esto es una hipótesis de la
 simulación, **no** una validación de resistencia del refrigerante o de una
 bandeja. No se calculan esfuerzos, vibración ni estabilidad durante el viaje.
 
-### Medición local de referencia
+## Descarga antes de aceptar un finalista
 
-`python3.11 scripts/benchmark_acomodo.py` compara el evaluador del commit
-`0324a4c` con el actual usando el escenario sintético, tres repeticiones y la
+`unloading.py` usa el orden declarado de paradas. Una puerta se modela
+como abertura rectangular a sección interior completa: C1 hacia −X,
+C2 hacia +X. El paquete conserva posición transversal y orientación;
+el prisma barrido hacia la abertura no puede tocar el volumen interior
+de una caja que permanece ni de una reserva. Se admite contacto de caras.
+Se verifica apoyo inicial de cada paquete y, tras cada retiro, se vuelven a
+evaluar las bases afectadas y se hereda la evidencia de las demás.
+
+Entre los pedidos de la parada actual se busca el primer retiro permitido
+por puerta y por identificador estable. No mueve ninguna otra caja ni adelanta
+entregas. Si ningún retiro es admisible, se descarta el acomodo con
+puerta, parada, pedido y motivo. Una búsqueda fallida no descarta toda
+maniobra real posible. El informe guarda dimensiones de abertura y paquete,
+barrido, apoyo mínimo y bases revalidadas después de cada retiro.
+
+## Conteos de la candidata
+
+`evaluations_performed = valid_evaluations + invalid_evaluations + not_evaluated`.
+Los duplicados consumen presupuesto y se cuentan como subconjunto. Cada
+intento evalúa su candidato una vez; el fallo de integración queda
+`not_evaluated`. `trace_reevaluations` son reevaluaciones **posteriores** de
+archivo sin realimentar la búsqueda. El verificador y replay tienen conteos
+propios. En NSGA-II, `representative` y `best_observed_fitness` no se
+intercambian. `finalist_display_status` distingue completo, parcial y vacío.
+
+### Medición histórica de referencia
+
+`python3.11 scripts/benchmark_acomodo.py` comparó en un checkout Git el evaluador del commit
+`0324a4c` con el del árbol auditado usando el escenario sintético, tres repeticiones y la
 mediana. En una medición local en macOS arm64 con Python 3.11.15, sin
 aislación de otros procesos, con 80 pedidos y límite 1000 kg, ambos cargaron
 80: 0.791 s antes frente a 0.119 s después. Con límite de 110 kg cargaron 21:
@@ -238,3 +265,5 @@ antes frente a 0.00071 s después. Los tiempos varían con equipo y carga; la
 implementación nueva aplica restricciones de soporte que la anterior no tenía,
 por lo que no son algoritmos semánticamente equivalentes. Esta muestra no
 representa todos los tamaños, geometrías ni comportamientos térmicos.
+
+La medición de la candidata y la repetición exacta se documentan en [Evidencia](evidencia-candidata.md).
